@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Small Project</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">SP</span><b>Small Project</b><span class="muted">· a NotifyKit client demo</span></div>
+  <div id="whoami" class="whoami" hidden>
+    <span id="who-email"></span><span id="who-admin" class="pill" hidden>admin</span>
+    <button id="logout" class="ghost">Log out</button>
+  </div>
+</header>
+
+<!-- ============================== auth ============================== -->
+<section id="auth-view" class="auth" hidden>
+  <div class="auth-card">
+    <h1>Small Project</h1>
+    <p class="muted">A tiny app that uses <b>NotifyKit</b> only through its REST API. Your browser talks to this app's backend; the backend holds the NotifyKit API keys.</p>
+    <div class="seg">
+      <button id="tab-login" class="active" type="button">Log in</button>
+      <button id="tab-register" type="button">Register</button>
+    </div>
+    <form id="login-form">
+      <label>Email <input name="email" type="email" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Log in</button>
+    </form>
+    <form id="register-form" hidden>
+      <label>Name <input name="name" autocomplete="name" maxlength="100"></label>
+      <label>Email <input name="email" type="email" autocomplete="username" required></label>
+      <label>Password <span class="muted">(8+ characters)</span> <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit">Create account</button>
+      <p class="hint">Registering calls <code>PUT /api/v1/users/{id}</code> on NotifyKit to sync you as a recipient.</p>
+    </form>
+    <div id="auth-result" class="result"></div>
+  </div>
+</section>
+
+<!-- ============================== app ============================== -->
+<div id="app-view" class="layout" hidden>
+  <nav class="tabs" id="tabs">
+    <button data-tab="send" class="active">Send</button>
+    <button data-tab="status">Status</button>
+    <button data-tab="inbox">Inbox <span id="unread-badge" class="badge" hidden></span></button>
+    <button data-tab="preferences">Preferences</button>
+    <button data-tab="devices">Devices</button>
+    <button data-tab="account">Account</button>
+    <button data-tab="admin" id="admin-tab-btn" hidden>Admin</button>
+  </nav>
+
+  <main>
+    <!-- ---------------- send ---------------- -->
+    <section class="panel" data-panel="send">
+      <h2>Send a notification</h2>
+      <p class="muted"><code>POST /api/v1/notifications</code> · server key · scope <code>notifications:send</code>. A <b>202</b> means NotifyKit stored it durably — delivery happens asynchronously.</p>
+      <form id="send-form" class="grid">
+        <label>Recipient
+          <select name="recipient" id="send-recipient">
+            <option value="me">Me (recipient snapshot)</option>
+            <option value="user" data-admin>A specific user (admin)</option>
+            <option value="all" data-admin>All users — target ALL_USERS (admin)</option>
+          </select>
+        </label>
+        <label id="send-user-wrap" hidden>User <select name="user_id" id="send-user"></select></label>
+        <label>Type <select name="type" id="send-type"></select></label>
+        <fieldset class="inline"><legend>Channels</legend>
+          <label class="check"><input type="checkbox" name="ch" value="EMAIL" checked> EMAIL</label>
+          <label class="check"><input type="checkbox" name="ch" value="PUSH"> PUSH</label>
+        </fieldset>
+        <label>Priority
+          <select name="priority"><option>NORMAL</option><option>HIGH</option><option>LOW</option></select>
+        </label>
+        <label>Schedule for <span class="muted">(optional, your local time)</span>
+          <input type="datetime-local" name="scheduled_at">
+        </label>
+        <label class="wide">Title <span class="muted">(email subject / push title)</span>
+          <input name="title" value="Hello from Small Project">
+        </label>
+        <label class="wide">Body <span class="muted">(push body / inbox text)</span>
+          <textarea name="body" rows="2">This notification was sent through NotifyKit.</textarea>
+        </label>
+        <label class="wide">HTML body <span class="muted">(required for EMAIL)</span>
+          <textarea name="html_body" rows="3"><p>This notification was sent through <b>NotifyKit</b>.</p></textarea>
+        </label>
+        <label class="wide">Data <span class="muted">(optional JSON object, ≤ 16 KiB)</span>
+          <textarea name="data" rows="2" placeholder='{"order_id":"ORD-100"}'></textarea>
+        </label>
+        <label class="wide">Idempotency-Key <span class="muted">(optional — send twice with the same key to see a replay)</span>
+          <span class="row"><input name="idempotency_key" id="idem-key" placeholder="e.g. order-created-ORD-100"><button type="button" id="idem-gen" class="ghost">Generate</button></span>
+        </label>
+        <div class="wide actions">
+          <button type="submit">Send</button>
+          <button type="button" id="send-again" class="ghost" disabled>Send exactly the same request again</button>
+        </div>
+      </form>
+      <div id="send-result" class="result"></div>
+    </section>
+
+    <!-- ---------------- status ---------------- -->
+    <section class="panel" data-panel="status" hidden>
+      <h2>Notification status</h2>
+      <p class="muted"><code>GET /notifications/{id}</code>, <code>/notifications/{id}/deliveries</code> and <code>/deliveries/{id}/attempts</code> · scope <code>notifications:read</code>.</p>
+      <div class="row wrap">
+        <select id="status-mine"><option value="">— my sent notifications —</option></select>
+        <input id="status-id" placeholder="notification id" class="grow">
+        <button id="status-load">Load status</button>
+        <label class="check"><input type="checkbox" id="status-auto"> auto-refresh every 5 s</label>
+      </div>
+      <div id="status-result" class="result"></div>
+      <div id="admin-notifs" hidden>
+        <h3>All project notifications <span class="muted">(admin · <code>GET /notifications</code>)</span></h3>
+        <button id="all-notifs-load" class="ghost">Load list</button>
+        <div id="all-notifs-result" class="result"></div>
+      </div>
+    </section>
+
+    <!-- ---------------- inbox ---------------- -->
+    <section class="panel" data-panel="inbox" hidden>
+      <h2>My inbox</h2>
+      <p class="muted"><code>GET /users/{id}/inbox</code>, <code>PATCH …/inbox/{nid}/read</code>, <code>POST …/inbox/read-all</code>. Scheduled notifications appear only after their time.</p>
+      <div class="row"><button id="inbox-load">Refresh</button><button id="inbox-readall" class="ghost">Mark all as read</button></div>
+      <div id="inbox-result" class="result"></div>
+    </section>
+
+    <!-- ---------------- preferences ---------------- -->
+    <section class="panel" data-panel="preferences" hidden>
+      <h2>Notification preferences</h2>
+      <p class="muted"><code>GET</code>/<code>PUT /users/{id}/preferences</code>. A missing preference is ON for SECURITY/TRANSACTIONAL and OFF for MARKETING (explicit opt-in). Mandatory types can't be switched off.</p>
+      <div class="row"><button id="prefs-load">Reload</button><button id="prefs-save">Save changes</button><button id="prefs-marketing" class="ghost">Opt in to marketing</button></div>
+      <div id="prefs-result" class="result"></div>
+    </section>
+
+    <!-- ---------------- devices ---------------- -->
+    <section class="panel" data-panel="devices" hidden>
+      <h2>Push devices</h2>
+      <p class="muted"><code>POST /users/{id}/devices</code> → 201, <code>DELETE /users/{id}/devices/{did}</code> (deactivates). NotifyKit has no "list devices" route, so this app remembers the device ids it got back.</p>
+      <form id="device-form" class="grid">
+        <label class="wide">FCM token
+          <span class="row"><input name="fcm_token" id="device-token" required><button type="button" id="device-gen" class="ghost">Fake token</button></span>
+        </label>
+        <label>Platform <select name="platform"><option>WEB</option><option>ANDROID</option><option>IOS</option></select></label>
+        <div class="actions"><button type="submit">Register device</button></div>
+      </form>
+      <div id="devices-result" class="result"></div>
+    </section>
+
+    <!-- ---------------- account ---------------- -->
+    <section class="panel" data-panel="account" hidden>
+      <h2>Account</h2>
+      <div id="account-info"></div>
+      <div class="row">
+        <button id="account-sync">Re-sync to NotifyKit (PUT /users/{id})</button>
+        <button id="account-delete" class="danger">Delete my account</button>
+      </div>
+      <div id="account-result" class="result"></div>
+    </section>
+
+    <!-- ---------------- admin ---------------- -->
+    <section class="panel" data-panel="admin" hidden>
+      <h2>Admin</h2>
+      <p class="muted">These calls use the <b>management key</b> (<code>providers:manage keys:manage dlq:manage types:manage notifications:read</code>).</p>
+      <div class="seg" id="admin-subtabs">
+        <button data-sub="project" class="active">Project &amp; health</button>
+        <button data-sub="providers">Providers</button>
+        <button data-sub="dlq">Dead letters</button>
+        <button data-sub="keys">API keys</button>
+        <button data-sub="types">Types</button>
+      </div>
+
+      <div data-subpanel="project">
+        <button id="project-load">Load project, keys' scopes, /healthz, /readyz</button>
+        <div id="project-result" class="result"></div>
+      </div>
+
+      <div data-subpanel="providers" hidden>
+        <div class="row"><button id="providers-load">List providers</button></div>
+        <div id="providers-result" class="result"></div>
+        <div class="cols">
+          <form id="email-provider-form" class="card grid">
+            <h3 class="wide">Email — BREVO_SMTP</h3>
+            <label>Host <input name="host" placeholder="smtp-relay.brevo.com"></label>
+            <label>Port <input name="port" type="number" placeholder="587"></label>
+            <label>SMTP username <input name="username" autocomplete="off"></label>
+            <label>SMTP password / key <input name="password" type="password" autocomplete="new-password"></label>
+            <label>From email <input name="from_email" type="email"></label>
+            <label>From name <input name="from_name"></label>
+            <label class="check wide"><input type="checkbox" name="enabled" checked> enabled</label>
+            <div class="wide actions">
+              <button type="submit">Save (PUT)</button>
+              <button type="button" class="ghost" data-test="email">Test</button>
+              <button type="button" class="danger" data-delete="email">Delete</button>
+            </div>
+          </form>
+          <form id="push-provider-form" class="card grid">
+            <h3 class="wide">Push — FIREBASE_FCM</h3>
+            <label class="wide">Firebase project id <span class="muted">(optional)</span> <input name="firebase_project_id"></label>
+            <label class="wide">Service account JSON <textarea name="service_account_json" rows="5" placeholder='{"type":"service_account", ...}'></textarea></label>
+            <label class="check wide"><input type="checkbox" name="enabled" checked> enabled</label>
+            <div class="wide actions">
+              <button type="submit">Save (PUT)</button>
+              <button type="button" class="ghost" data-test="push">Test</button>
+              <button type="button" class="danger" data-delete="push">Delete</button>
+            </div>
+          </form>
+        </div>
+        <p class="hint">Every PUT replaces the channel's config, bumps its version and resets verification to UNVERIFIED — so the secret must be re-entered each time. Secrets are redacted from the API log below.</p>
+      </div>
+
+      <div data-subpanel="dlq" hidden>
+        <div class="row"><button id="dlq-load">Load dead-letter queue</button><button id="dlq-prev" class="ghost" disabled>← Prev</button><button id="dlq-next" class="ghost" disabled>Next →</button></div>
+        <div id="dlq-result" class="result"></div>
+      </div>
+
+      <div data-subpanel="keys" hidden>
+        <div class="row"><button id="keys-load">List API keys</button></div>
+        <div id="keys-result" class="result"></div>
+        <form id="key-form" class="card grid">
+          <h3 class="wide">Create a key</h3>
+          <label>Name <input name="name" required maxlength="100"></label>
+          <label>Environment <select name="environment"><option>live</option><option>test</option></select></label>
+          <label>Expires at <span class="muted">(optional)</span> <input name="expires_at" type="datetime-local"></label>
+          <fieldset class="wide scopes"><legend>Scopes</legend><div id="scope-boxes"></div></fieldset>
+          <div class="wide actions"><button type="submit">Create key</button></div>
+        </form>
+      </div>
+
+      <div data-subpanel="types" hidden>
+        <div class="row"><button id="types-load">Load types</button><button id="types-save">Save (PUT)</button></div>
+        <p class="hint">Edit as JSON: <code>{"types":[{"type":"ORDER_CREATED","category":"TRANSACTIONAL","mandatory":false}]}</code>. Categories: SECURITY, TRANSACTIONAL, MARKETING.</p>
+        <textarea id="types-json" rows="12" class="mono"></textarea>
+        <div id="types-result" class="result"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ---------------- API log ---------------- -->
+  <aside class="log">
+    <div class="log-head">
+      <h2>API log</h2>
+      <button id="log-clear" class="ghost small">Clear</button>
+    </div>
+    <p class="muted small">Each action in this app, and every NotifyKit call it made: status, error code, <code>X-Request-ID</code>, <code>Idempotent-Replayed</code>, request and response.</p>
+    <div id="log-list"></div>
+  </aside>
+</div>
+</body>
+</html>

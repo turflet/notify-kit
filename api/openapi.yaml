@@ -1,0 +1,616 @@
+openapi: 3.0.3
+info:
+  title: NotifyKit API
+  version: "2.0.0"
+  description: |
+    Central, multi-tenant notification service. Every request authenticates
+    ONE project with its API key (`Authorization: Bearer nk_live_…`). The
+    tenant is never taken from the request body: unknown body fields
+    (including `project_id`) are rejected with 400.
+
+    `202 Accepted` on send means the notification is durably stored, not
+    delivered. Delivery is asynchronous and at-least-once.
+servers:
+  - url: https://notify.example.com
+security:
+  - projectKey: []
+
+tags:
+  - name: Notifications
+  - name: Users
+  - name: Management
+  - name: DLQ
+  - name: Platform
+  - name: Health
+
+paths:
+  /healthz:
+    get:
+      tags: [Health]
+      security: []
+      summary: Liveness (does not check dependencies)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /readyz:
+    get:
+      tags: [Health]
+      security: []
+      summary: Readiness (PostgreSQL; Redis for worker roles)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /api/v1/notifications:
+    post:
+      tags: [Notifications]
+      summary: Send a notification (scope notifications:send)
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 255, pattern: "^[\\x21-\\x7E]+$" }
+          description: Same key + same body → original response (header Idempotent-Replayed true). Same key + different body → 409. Kept 24h.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SendRequest" }
+      responses:
+        "202":
+          description: Durably accepted (not yet delivered)
+          headers:
+            Idempotent-Replayed: { schema: { type: string, enum: ["true"] } }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties: { data: { $ref: "#/components/schemas/SendResponse" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    get:
+      tags: [Notifications]
+      summary: List notifications, newest first (scope notifications:read)
+      parameters: [{ $ref: "#/components/parameters/Limit" }, { $ref: "#/components/parameters/Cursor" }]
+      responses:
+        "200": { $ref: "#/components/responses/NotificationPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/notifications/{id}:
+    get:
+      tags: [Notifications]
+      summary: Get a notification (404 if it belongs to another project)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/notifications/{id}/deliveries:
+    get:
+      tags: [Notifications]
+      summary: Deliveries of a notification
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/deliveries/{id}:
+    get:
+      tags: [Notifications]
+      summary: Delivery status (recipient masked)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties: { data: { $ref: "#/components/schemas/Delivery" } }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/deliveries/{id}/attempts:
+    get:
+      tags: [Notifications]
+      summary: Provider attempts of a delivery
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/users/{uid}:
+    put:
+      tags: [Users]
+      summary: Create/update a recipient (scope users:write)
+      description: Omitted or null fields keep their stored value; "" clears a string field. metadata ≤ 8 KiB.
+      parameters: [{ $ref: "#/components/parameters/Uid" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email: { type: string, nullable: true }
+                name: { type: string, nullable: true, maxLength: 200 }
+                locale: { type: string, nullable: true, maxLength: 20 }
+                metadata: { type: object, nullable: true }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [Users]
+      summary: Delete recipient data (inbox, preferences, devices; deliveries anonymised, pending ones cancelled)
+      parameters: [{ $ref: "#/components/parameters/Uid" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/users/{uid}/inbox:
+    get:
+      tags: [Users]
+      summary: Inbox (scope inbox:read); scheduled items appear after their time
+      parameters: [{ $ref: "#/components/parameters/Uid" }, { $ref: "#/components/parameters/Limit" }, { $ref: "#/components/parameters/Cursor" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/users/{uid}/inbox/{nid}/read:
+    patch:
+      tags: [Users]
+      summary: Mark one item read (idempotent; scope inbox:write)
+      parameters: [{ $ref: "#/components/parameters/Uid" }, { name: nid, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/users/{uid}/inbox/read-all:
+    post:
+      tags: [Users]
+      summary: Mark all read (scope inbox:write)
+      parameters: [{ $ref: "#/components/parameters/Uid" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/users/{uid}/preferences:
+    get:
+      tags: [Users]
+      summary: Effective preferences for every project type (scope preferences:read)
+      parameters: [{ $ref: "#/components/parameters/Uid" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    put:
+      tags: [Users]
+      summary: Update preferences (scope preferences:write). MARKETING defaults to OFF; mandatory types cannot be disabled.
+      parameters: [{ $ref: "#/components/parameters/Uid" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [preferences]
+              properties:
+                preferences:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [type, email_enabled, push_enabled]
+                    properties:
+                      type: { type: string }
+                      email_enabled: { type: boolean }
+                      push_enabled: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/users/{uid}/devices:
+    post:
+      tags: [Users]
+      summary: Register a push device (scope devices:write). A token is unique per project.
+      parameters: [{ $ref: "#/components/parameters/Uid" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fcm_token, platform]
+              properties:
+                fcm_token: { type: string, maxLength: 4096 }
+                platform: { type: string, enum: [ANDROID, IOS, WEB] }
+      responses:
+        "201": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/users/{uid}/devices/{did}:
+    delete:
+      tags: [Users]
+      summary: Deactivate a device
+      parameters: [{ $ref: "#/components/parameters/Uid" }, { name: did, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/project:
+    get:
+      tags: [Management]
+      summary: The authenticated project and the calling key's scopes (any valid key)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/project/types:
+    get:
+      tags: [Management]
+      summary: Notification types (scope types:manage)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    put:
+      tags: [Management]
+      summary: Replace the project's notification types (scope types:manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                types:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, category]
+                    properties:
+                      type: { type: string, pattern: "^[A-Z][A-Z0-9_]{0,49}$" }
+                      category: { type: string, enum: [SECURITY, TRANSACTIONAL, MARKETING] }
+                      mandatory: { type: boolean, description: "Not allowed for MARKETING" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/project/providers:
+    get:
+      tags: [Management]
+      summary: Provider configs with masked hints only (scope providers:manage)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/project/providers/{channel}:
+    put:
+      tags: [Management]
+      summary: Configure the channel's provider; credentials are encrypted and never returned
+      parameters: [{ $ref: "#/components/parameters/Channel" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProviderRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [Management]
+      summary: Remove the channel's provider (deliveries then fail with PROVIDER_NOT_CONFIGURED)
+      parameters: [{ $ref: "#/components/parameters/Channel" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/project/providers/{channel}/test:
+    post:
+      tags: [Management]
+      summary: Verify credentials without sending (SMTP STARTTLS+AUTH / Google OAuth token)
+      parameters: [{ $ref: "#/components/parameters/Channel" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/project/api-keys:
+    get:
+      tags: [Management]
+      summary: Key metadata (never secrets; scope keys:manage)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      tags: [Management]
+      summary: Create a key (raw secret returned once). Data scopes may always be granted; management scopes only if the caller holds them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateKeyRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/project/api-keys/{kid}:
+    delete:
+      tags: [Management]
+      summary: Revoke a key (a key cannot revoke itself → 409)
+      parameters: [{ name: kid, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/project/api-keys/{kid}/rotate:
+    post:
+      tags: [Management]
+      summary: Issue a replacement key; the old key stops working after the overlap (default 24h, max 7d)
+      parameters: [{ name: kid, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                overlap_seconds: { type: integer, minimum: 0, maximum: 604800 }
+      responses:
+        "201": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/admin/dlq:
+    get:
+      tags: [DLQ]
+      summary: Dead-lettered deliveries of the project (scope dlq:manage)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/admin/dlq/{id}:
+    get:
+      tags: [DLQ]
+      summary: Dead-lettered delivery with attempt history
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/dlq/{id}/retry:
+    post:
+      tags: [DLQ]
+      summary: Start a new retry cycle (full attempt budget); audited as the calling key
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "202": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/platform/projects:
+    post:
+      tags: [Platform]
+      security: [{ platformToken: [] }]
+      summary: Register a project; returns a management key and a server key (shown once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slug, name]
+              properties:
+                slug: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+                name: { type: string, maxLength: 200 }
+                environment: { type: string, enum: [live, test], default: live }
+      responses:
+        "201": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    get:
+      tags: [Platform]
+      security: [{ platformToken: [] }]
+      summary: List projects
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/platform/projects/{pid}:
+    get:
+      tags: [Platform]
+      security: [{ platformToken: [] }]
+      summary: Get a project
+      parameters: [{ name: pid, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [Platform]
+      security: [{ platformToken: [] }]
+      summary: Suspend / reactivate (a suspended project's keys return 401)
+      parameters: [{ name: pid, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                status: { type: string, enum: [ACTIVE, SUSPENDED] }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/platform/projects/{pid}/api-keys:
+    post:
+      tags: [Platform]
+      security: [{ platformToken: [] }]
+      summary: Create any key for a project (recovery / bootstrap)
+      parameters: [{ name: pid, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateKeyRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/Ok" }
+
+components:
+  securitySchemes:
+    projectKey:
+      type: http
+      scheme: bearer
+      description: "Project API key: nk_live_… or nk_test_…"
+    platformToken:
+      type: http
+      scheme: bearer
+      description: NOTIFYKIT_PLATFORM_TOKEN (operator only; never give to projects)
+
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+    Uid: { name: uid, in: path, required: true, description: external_user_id within the project, schema: { type: string, maxLength: 191 } }
+    Channel: { name: channel, in: path, required: true, schema: { type: string, enum: [email, push] } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    Cursor: { name: cursor, in: query, description: next_cursor from the previous page, schema: { type: string } }
+
+  responses:
+    Ok:
+      description: Success envelope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Envelope" }
+    NotificationPage:
+      description: Page of notifications
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Envelope" }
+    Error:
+      description: Error envelope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    RateLimited:
+      description: Rate limit exceeded
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+
+  schemas:
+    Envelope:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data: { nullable: true }
+        error: { nullable: true, example: null }
+    ErrorEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        data: { nullable: true, example: null }
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, IDEMPOTENCY_KEY_REUSED,
+                     PAYLOAD_TOO_LARGE, NO_ELIGIBLE_RECIPIENTS, RATE_LIMITED, INTERNAL, SERVICE_UNAVAILABLE]
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  reason: { type: string }
+            request_id: { type: string }
+    SendRequest:
+      type: object
+      additionalProperties: false
+      required: [type, channels]
+      description: Provide either recipients (snapshots, ≤1000) or target.
+      properties:
+        type: { type: string, example: ORDER_CREATED }
+        title: { type: string, description: Email subject and push title }
+        body: { type: string, maxLength: 16384, description: Push body / inbox text }
+        html_body: { type: string, description: Required for EMAIL (≤256 KiB) }
+        priority: { type: string, enum: [HIGH, NORMAL, LOW], default: NORMAL }
+        channels:
+          type: array
+          minItems: 1
+          items: { type: string, enum: [EMAIL, PUSH] }
+        recipients:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            additionalProperties: false
+            required: [external_user_id]
+            properties:
+              external_user_id: { type: string, maxLength: 191 }
+              email: { type: string }
+              name: { type: string }
+              locale: { type: string }
+        target:
+          type: object
+          additionalProperties: false
+          properties:
+            type: { type: string, enum: [ALL_USERS, SINGLE_USER, SELECTED_USERS], description: SEGMENT is not implemented }
+            user_ids: { type: array, maxItems: 1000, items: { type: string } }
+        data: { type: object, description: "≤16 KiB; stored as metadata, sent as FCM data (string values)" }
+        scheduled_at: { type: string, format: date-time, nullable: true }
+    SendResponse:
+      type: object
+      properties:
+        notification_id: { type: string }
+        status: { type: string, enum: [ACCEPTED], description: Durably stored — not delivered }
+        scheduled_at: { type: string, format: date-time, nullable: true }
+        recipient_count: { type: integer }
+        email_deliveries: { type: integer }
+        push_deliveries: { type: integer }
+        deliveries:
+          type: array
+          description: First 100 deliveries
+          items:
+            type: object
+            properties:
+              delivery_id: { type: string }
+              external_user_id: { type: string }
+              channel: { type: string }
+              status: { type: string, enum: [PENDING] }
+        deliveries_truncated: { type: boolean }
+    Delivery:
+      type: object
+      properties:
+        id: { type: string }
+        notification_id: { type: string }
+        external_user_id: { type: string }
+        channel: { type: string, enum: [EMAIL, PUSH] }
+        status: { type: string, enum: [PENDING, PROCESSING, RETRYING, ACCEPTED, FAILED, UNKNOWN, CANCELLED] }
+        recipient: { type: string, description: Masked }
+        provider_message_id: { type: string }
+        failure_reason: { type: string }
+        attempt_count: { type: integer }
+        retry_cycle: { type: integer }
+        next_retry_at: { type: string, format: date-time, nullable: true }
+        sent_at: { type: string, format: date-time, nullable: true }
+        dead_lettered_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ProviderRequest:
+      type: object
+      additionalProperties: false
+      required: [provider]
+      properties:
+        provider: { type: string, enum: [BREVO_SMTP, FIREBASE_FCM] }
+        settings:
+          type: object
+          description: "BREVO_SMTP: host (default smtp-relay.brevo.com), port (587), username, from_email, from_name. FIREBASE_FCM: firebase_project_id (default from service account)."
+        credentials:
+          type: object
+          description: "BREVO_SMTP: {password}. FIREBASE_FCM: {service_account_json} (object or JSON string; token_uri must be Google's)."
+        enabled: { type: boolean, default: true }
+    CreateKeyRequest:
+      type: object
+      additionalProperties: false
+      required: [name, scopes]
+      properties:
+        name: { type: string, maxLength: 100 }
+        scopes:
+          type: array
+          items:
+            type: string
+            enum: [notifications:send, notifications:read, users:write, inbox:read, inbox:write, devices:write,
+                   preferences:read, preferences:write, providers:manage, keys:manage, dlq:manage, types:manage]
+        environment: { type: string, enum: [live, test], default: live }
+        expires_at: { type: string, format: date-time, nullable: true }

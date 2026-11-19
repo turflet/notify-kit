@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS idempotency_keys;
+DROP TABLE IF EXISTS user_devices;
+DROP TABLE IF EXISTS notification_preferences;
+DROP TABLE IF EXISTS user_notifications;
+DROP TABLE IF EXISTS notification_outbox_events;
+DROP TABLE IF EXISTS notification_delivery_attempts;
+DROP TABLE IF EXISTS notification_deliveries;
+DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS project_users;

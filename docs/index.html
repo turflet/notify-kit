@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotifyKit — central multi-tenant notification service</title>
+<style>
+:root{--bg:#fff;--bg-soft:#f6f7f9;--bg-code:#0f172a;--border:#e3e6eb;--text:#1b1f24;--muted:#5b6472;
+--accent:#4f46e5;--accent-soft:#eef0ff;--ok:#0f8a5f;--warn:#b45309;--code-text:#e2e8f0;--radius:10px;--sidebar:280px;
+--font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--bg-soft:#151b23;--bg-code:#0a0e14;--border:#262d36;--text:#e6edf3;
+--muted:#9aa5b1;--accent:#8b8cf8;--accent-soft:#1d1f3a;--code-text:#d6dde6}}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;font:15px/1.65 var(--font);color:var(--text);background:var(--bg)}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:.86em;background:var(--bg-soft);border:1px solid var(--border);padding:.06em .36em;border-radius:6px}
+.sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar);overflow-y:auto;padding:22px 16px 40px;border-right:1px solid var(--border);background:var(--bg-soft)}
+.brand{display:flex;align-items:center;gap:10px}.brand .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:700}
+.brand b{font-size:17px}.version{font-size:12px;color:var(--muted);margin:2px 0 16px 40px}
+.sidebar a{display:block;border-radius:7px;color:var(--text)}.sidebar a:hover{background:var(--border);text-decoration:none}
+.sidebar a.top{font-weight:600;font-size:14px;padding:6px 10px;margin-top:8px}
+.sidebar a.sub{font-size:13px;color:var(--muted);padding:3px 10px 3px 22px}
+.sidebar a.active{background:var(--accent-soft);color:var(--accent)}
+main{margin-left:var(--sidebar);padding:40px 56px 120px;max-width:calc(var(--sidebar) + 1000px)}
+@media (max-width:900px){.sidebar{position:static;width:auto;border-right:0;border-bottom:1px solid var(--border)}main{margin-left:0;padding:24px 16px 80px}}
+.hero h1{font-size:36px;margin:0 0 8px;letter-spacing:-.02em}.lead{font-size:17px;color:var(--muted);max-width:780px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin:0 6px 10px 0}
+section{border-top:1px solid var(--border);padding-top:20px;margin-top:56px}section#overview{border:0;margin-top:24px;padding-top:0}
+h1.doc-title{font-size:28px;margin:0 0 6px;letter-spacing:-.015em}
+h2{font-size:21px;margin:36px 0 10px}h3{font-size:16.5px;margin:26px 0 8px}
+p{margin:0 0 13px}ul,ol{margin:0 0 14px;padding-left:22px}li{margin:3px 0}
+.table-wrap{overflow-x:auto;margin:12px 0 18px;border:1px solid var(--border);border-radius:var(--radius)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--bg-soft);font-weight:600;white-space:nowrap}tr:last-child td{border-bottom:0}
+.code{margin:12px 0 18px;border-radius:var(--radius);background:var(--bg-code);border:1px solid #1e293b}
+.code .bar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;border-bottom:1px solid #1e293b;color:#94a3b8;font:12px var(--mono)}
+.code button{font:12px var(--font);color:#cbd5e1;background:#1e293b;border:1px solid #334155;border-radius:6px;padding:3px 10px;cursor:pointer}
+.code pre{margin:0;padding:14px 16px;overflow-x:auto}.code pre code{background:none;border:0;padding:0;color:var(--code-text);font:13px/1.6 var(--mono)}
+figure{margin:18px 0 24px;border:1px solid var(--border);border-radius:var(--radius);padding:18px;background:var(--bg-soft)}
+figure svg{width:100%;height:auto;display:block}figcaption{font-size:13px;color:var(--muted);margin-top:10px;text-align:center}
+svg .box{fill:var(--bg);stroke:var(--border);stroke-width:1.5}svg .acc{stroke:var(--accent)}svg .db{stroke:var(--ok)}svg .q{stroke:var(--warn)}
+svg text{fill:var(--text);font:13px var(--font)}svg text.s{fill:var(--muted);font-size:11.5px}svg .ln{stroke:var(--muted);stroke-width:1.5;fill:none}svg .hd{fill:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:16px 0}
+.card{border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}.card h4{margin:0 0 4px;font-size:14.5px}.card p{margin:0;color:var(--muted);font-size:13.5px}
+footer{margin-top:72px;color:var(--muted);font-size:13px;border-top:1px solid var(--border);padding-top:16px}
+</style>
+</head>
+<body>
+<nav class="sidebar" aria-label="Documentation">
+  <div class="brand"><div class="logo">n</div><b>NotifyKit</b></div>
+  <div class="version">v2 · central · multi-tenant</div>
+  <a class="top" href="#overview">Overview</a><a class="top" href="#architecture">Architecture</a><a class="sub" href="#architecture-components">Components</a><a class="sub" href="#architecture-lifecycle-of-one-notification">Lifecycle of one notification</a><a class="sub" href="#architecture-tenant-isolation">Tenant isolation</a><a class="sub" href="#architecture-data-model">Data model</a><a class="top" href="#api">API reference</a><a class="sub" href="#api-authentication">Authentication</a><a class="sub" href="#api-envelope">Envelope</a><a class="sub" href="#api-send">Send</a><a class="sub" href="#api-status-and-history-scope-notificationsread">Status and history (scope notifications:read)</a><a class="sub" href="#api-users-inbox-preferences-devices">Users, inbox, preferences, devices</a><a class="sub" href="#api-management">Management</a><a class="sub" href="#api-platform-operator">Platform (operator)</a><a class="sub" href="#api-health">Health</a><a class="top" href="#security">Security &amp; privacy</a><a class="sub" href="#security-identities">Identities</a><a class="sub" href="#security-api-keys">API keys</a><a class="sub" href="#security-provider-credentials">Provider credentials</a><a class="sub" href="#security-tenant-isolation">Tenant isolation</a><a class="sub" href="#security-input-limits">Input limits</a><a class="sub" href="#security-logging-and-privacy">Logging and privacy</a><a class="sub" href="#security-transport-and-infrastructure">Transport and infrastructure</a><a class="top" href="#providers">Providers</a><a class="sub" href="#providers-brevo-smtp">Brevo SMTP</a><a class="sub" href="#providers-firebase-cloud-messaging">Firebase Cloud Messaging</a><a class="sub" href="#providers-verify-inspect-disable">Verify, inspect, disable</a><a class="sub" href="#providers-versions-and-rotation">Versions and rotation</a><a class="sub" href="#providers-errors-without-a-provider">Errors without a provider</a><a class="top" href="#deployment">Deployment</a><a class="sub" href="#deployment-configuration">Configuration</a><a class="sub" href="#deployment-secrets">Secrets</a><a class="sub" href="#deployment-migrations">Migrations</a><a class="sub" href="#deployment-networking">Networking</a><a class="sub" href="#deployment-kubernetes-sketch">Kubernetes sketch</a><a class="sub" href="#deployment-scaling-notes">Scaling notes</a><a class="top" href="#operations">Operations</a><a class="sub" href="#operations-health">Health</a><a class="sub" href="#operations-logs">Logs</a><a class="sub" href="#operations-metrics">Metrics</a><a class="sub" href="#operations-runbooks">Runbooks</a><a class="sub" href="#operations-retention">Retention</a><a class="sub" href="#operations-delivery-guarantee">Delivery guarantee</a><a class="top" href="#migration">Migration from v1</a><a class="sub" href="#migration-phase-0-audit-what-v1-actually-was">Phase 0 audit (what v1 actually was)</a><a class="sub" href="#migration-breaking-api-changes">Breaking API changes</a><a class="sub" href="#migration-cutover-plan-phase-6">Cutover plan (Phase 6)</a>
+</nav>
+<main>
+<div class="hero">
+  <span class="pill">One central service</span><span class="pill">Any language · HTTPS + JSON</span><span class="pill">Per-project credentials</span>
+  <h1>NotifyKit</h1>
+  <p class="lead">A central, multi-tenant notification microservice in Go. Every application is a project with its own API keys, provider credentials, users, inbox and history — isolated from every other project.</p>
+  <div class="grid">
+    <div class="card"><h4>Tenant from the key</h4><p>The API key decides the project. Bodies can't select a tenant; foreign IDs return 404.</p></div>
+    <div class="card"><h4>Own credentials</h4><p>Brevo / FCM secrets per project, AES-256-GCM, bound to project + channel. No fallback.</p></div>
+    <div class="card"><h4>Durable, retry-safe</h4><p>Transactional outbox, leases, retry scheduler, DLQ, idempotency keys. At-least-once.</p></div>
+    <div class="card"><h4>No client coupling</h4><p>No Go import, no shared DB, no client users table: recipients by external_user_id.</p></div>
+  </div>
+  <figure>
+    <svg viewBox="0 0 940 300" role="img" aria-label="NotifyKit central architecture">
+      <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="hd"/></marker></defs>
+      <rect class="box" x="16" y="24" width="190" height="210" rx="10"/>
+      <text x="32" y="50" font-weight="600">Client backends</text>
+      <text x="32" y="78" class="s">Node.js · Turf app</text><text x="32" y="100" class="s">Python · SaaS</text>
+      <text x="32" y="122" class="s">Java · Fintech</text><text x="32" y="144" class="s">Go · go-auth-ddd</text>
+      <text x="32" y="176" class="s">Bearer nk_live_… (server key)</text><text x="32" y="198" class="s">never in browser / mobile</text>
+      <rect class="box acc" x="262" y="24" width="230" height="110" rx="10"/>
+      <text x="278" y="50" font-weight="600">NotifyKit API (role=api)</text>
+      <text x="278" y="74" class="s">auth → ProjectContext → scope</text><text x="278" y="94" class="s">→ rate limit → validate</text>
+      <text x="278" y="114" class="s">→ 1 transaction → 202 Accepted</text>
+      <rect class="box db" x="548" y="24" width="372" height="110" rx="10"/>
+      <text x="564" y="50" font-weight="600">Central PostgreSQL (NotifyKit-owned)</text>
+      <text x="564" y="74" class="s">projects · api keys (HMAC) · provider configs (encrypted)</text>
+      <text x="564" y="94" class="s">project_users · notifications · deliveries · attempts</text>
+      <text x="564" y="114" class="s">outbox · inbox · preferences · devices · idempotency</text>
+      <rect class="box acc" x="262" y="176" width="230" height="100" rx="10"/>
+      <text x="278" y="202" font-weight="600">Workers (role=worker)</text>
+      <text x="278" y="226" class="s">outbox → queue · retry scheduler</text><text x="278" y="246" class="s">claim (project_id, id) → resolve</text>
+      <text x="278" y="266" class="s">project's provider → send → classify</text>
+      <rect class="box q" x="548" y="176" width="160" height="100" rx="10"/>
+      <text x="564" y="202" font-weight="600">Redis / Asynq</text><text x="564" y="226" class="s">critical · default · low</text><text x="564" y="246" class="s">task carries project_id</text>
+      <rect class="box" x="760" y="176" width="160" height="100" rx="10"/>
+      <text x="776" y="202" font-weight="600">Providers</text><text x="776" y="226" class="s">Brevo SMTP</text><text x="776" y="246" class="s">Firebase FCM</text><text x="776" y="266" class="s">per-project creds</text>
+      <path class="ln" d="M206 80H262" marker-end="url(#a)"/>
+      <path class="ln" d="M492 80H548" marker-end="url(#a)"/>
+      <path class="ln" d="M600 134V150H400V176" marker-end="url(#a)"/><text x="410" y="164" class="s">claim events / due deliveries</text>
+      <path class="ln" d="M492 226H548" marker-end="url(#a)"/>
+      <path class="ln" d="M548 258H492" marker-end="url(#a)"/>
+      <path class="ln" d="M708 226H760" marker-end="url(#a)"/>
+    </svg>
+    <figcaption>Accepting a notification is one PostgreSQL transaction; everything after it is asynchronous and retry-safe.</figcaption>
+  </figure>
+</div>
+<section id="overview"><h1 class="doc-title">Overview</h1><h2 id="overview-status">Status</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Projects, hashed API keys, scopes, rotation, revocation</td>
+<td>Implemented, tested</td>
+</tr>
+<tr>
+<td>Tenant isolation (<code>project_id</code> on every row, composite FKs, scoped queries)</td>
+<td>Implemented, cross-tenant tests</td>
+</tr>
+<tr>
+<td>Recipients by <code>external_user_id</code> (snapshots or sync), no client DB access</td>
+<td>Implemented</td>
+</tr>
+<tr>
+<td>Encrypted per-project provider credentials (AES-256-GCM, key versions, re-encrypt)</td>
+<td>Implemented</td>
+</tr>
+<tr>
+<td>Brevo SMTP (STARTTLS)</td>
+<td>Implemented (adapter + verify)</td>
+</tr>
+<tr>
+<td>Firebase Cloud Messaging HTTP v1</td>
+<td>Implemented, tested against a fake FCM server; <strong>not yet run against real Firebase</strong></td>
+</tr>
+<tr>
+<td>Transactional outbox, Asynq workers, leases, retries, DLQ, manual retry</td>
+<td>Implemented, tested</td>
+</tr>
+<tr>
+<td>Idempotency-Key on send (incl. concurrent duplicates)</td>
+<td>Implemented, tested</td>
+</tr>
+<tr>
+<td>Per-project rate limiting</td>
+<td>Implemented <strong>per replica</strong> (in-memory)</td>
+</tr>
+<tr>
+<td>Templates, segments, webhooks / <code>DELIVERED</code>, quotas, metrics endpoint, dashboard, SDKs</td>
+<td><strong>Planned — not implemented</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="overview-run-locally">Run locally</h2>
+<div class="code"><div class="bar"><span>sh</span><button data-copy>Copy</button></div><pre><code>cp deployments/.env.example .env      # then fill in the secrets (see below)
+docker compose -f deployments/docker-compose.yml --env-file .env up --build
+</code></pre></div>
+<p>Generate secrets with the binary itself:</p>
+<div class="code"><div class="bar"><span>sh</span><button data-copy>Copy</button></div><pre><code>go run ./cmd/notifykit gen-key   # use for NOTIFYKIT_API_KEY_PEPPER and NOTIFYKIT_ENCRYPTION_KEY_1
+openssl rand -hex 32             # NOTIFYKIT_PLATFORM_TOKEN
+</code></pre></div>
+<h2 id="overview-first-api-call">First API call</h2>
+<div class="code"><div class="bar"><span>sh</span><button data-copy>Copy</button></div><pre><code># Operator: register a project → returns a management key and a server key (shown once)
+curl -X POST http://localhost:8080/api/v1/platform/projects \
+  -H &quot;Authorization: Bearer $NOTIFYKIT_PLATFORM_TOKEN&quot; \
+  -d '{&quot;slug&quot;:&quot;turf-app&quot;,&quot;name&quot;:&quot;Turf Booking&quot;}'
+
+# Project admin: configure the project's own Brevo account (management key)
+curl -X PUT http://localhost:8080/api/v1/project/providers/email \
+  -H &quot;Authorization: Bearer $MANAGEMENT_KEY&quot; \
+  -d '{&quot;provider&quot;:&quot;BREVO_SMTP&quot;,&quot;settings&quot;:{&quot;username&quot;:&quot;login&quot;,&quot;from_email&quot;:&quot;no-reply@turf.example.com&quot;},
+       &quot;credentials&quot;:{&quot;password&quot;:&quot;brevo-smtp-key&quot;}}'
+
+# Backend: send (server key). 202 = durably accepted, not yet delivered.
+curl -X POST http://localhost:8080/api/v1/notifications \
+  -H &quot;Authorization: Bearer $SERVER_KEY&quot; -H &quot;Idempotency-Key: order-created-100&quot; \
+  -d '{&quot;type&quot;:&quot;ORDER_CREATED&quot;,&quot;title&quot;:&quot;Order confirmed&quot;,&quot;body&quot;:&quot;Your order ORD-100 is confirmed.&quot;,
+       &quot;html_body&quot;:&quot;&lt;p&gt;Your order &lt;b&gt;ORD-100&lt;/b&gt; is confirmed.&lt;/p&gt;&quot;,&quot;channels&quot;:[&quot;EMAIL&quot;],
+       &quot;recipients&quot;:[{&quot;external_user_id&quot;:&quot;user_123&quot;,&quot;email&quot;:&quot;user@example.com&quot;,&quot;name&quot;:&quot;A User&quot;}]}'
+</code></pre></div>
+<p>Client examples: <a href="../examples/node/notifykit.mjs"><code>examples/node</code></a>, <a href="../examples/python/notifykit_client.py"><code>examples/python</code></a>,
+<a href="../examples/java/NotifyKitExample.java"><code>examples/java</code></a>, <a href="../examples/curl.sh"><code>examples/curl.sh</code></a>.</p>
+<h2 id="overview-develop">Develop</h2>
+<div class="code"><div class="bar"><span>sh</span><button data-copy>Copy</button></div><pre><code>go test ./...                                    # unit tests
+NOTIFYKIT_TEST_DSN=&quot;postgres://postgres:postgres@localhost:5432/notifykit_test?sslmode=disable&quot; \
+  go test -race ./...                            # + integration &amp; cross-tenant tests
+</code></pre></div></section>
+<section id="architecture"><h1 class="doc-title">Architecture</h1><p>NotifyKit is <strong>one logical service</strong> with its <strong>own central PostgreSQL</strong> and <strong>Redis</strong>.
+Many API and worker replicas serve all projects. Client applications integrate
+only through the REST API.</p>
+<div class="code"><div class="bar"><span>text</span><button data-copy>Copy</button></div><pre><code>                   Client backends (any language)
+                   Authorization: Bearer nk_live_&lt;project key&gt;
+                                  │  HTTPS + JSON
+                                  ▼
+┌──────────────────────── NotifyKit API (role=api, N replicas) ────────────────────────┐
+│ request id → auth (HMAC key lookup) → immutable ProjectContext → scope → rate limit  │
+│ → validate → ONE transaction: notification + deliveries + inbox rows + outbox event │
+│   (+ idempotency record)                                       → 202 Accepted       │
+└───────────────────────────────────────┬──────────────────────────────────────────────┘
+                                        ▼
+                         Central PostgreSQL (NotifyKit-owned)
+     projects · project_api_keys · project_provider_configs (encrypted) · audit_logs
+     project_users · notifications · notification_deliveries · attempts · outbox
+     user_notifications · notification_preferences · user_devices · idempotency_keys
+                                        │
+┌──────────────────────── NotifyKit workers (role=worker, N replicas) ─────────────────┐
+│ Outbox worker   claims events (FOR UPDATE SKIP LOCKED + lease) → enqueue tasks       │
+│ Retry scheduler due RETRYING / lease-expired PROCESSING → re-enqueue                 │
+│ Asynq workers   task {project_id, delivery_id, retry_cycle}                          │
+│                 → load (project_id, delivery_id) → claim with token                  │
+│                 → resolve THAT project's provider (decrypt on demand, cached)        │
+│                 → attempt (records provider config id/version) → send → classify    │
+└───────────────────────────────────────┬──────────────────────────────────────────────┘
+                                        ▼
+                     Brevo SMTP / Firebase FCM — with the project's own credentials
+</code></pre></div>
+<h2 id="architecture-components">Components</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Code</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REST API</td>
+<td><code>internal/httpapi</code></td>
+<td>Auth, scopes, validation, envelopes, rate limit, routing</td>
+</tr>
+<tr>
+<td>Use cases</td>
+<td><code>internal/app</code></td>
+<td>Send, query, users/inbox/preferences/devices, DLQ, keys, providers, types, projects</td>
+</tr>
+<tr>
+<td>Repositories</td>
+<td><code>internal/postgres</code></td>
+<td>Tenant-scoped SQL; claims, leases, outbox</td>
+</tr>
+<tr>
+<td>Vault</td>
+<td><code>internal/vault</code></td>
+<td>AES-256-GCM, versioned keys, AAD = project + channel</td>
+</tr>
+<tr>
+<td>Providers</td>
+<td><code>internal/provider</code> (+ <code>brevo</code>, <code>fcm</code>)</td>
+<td>Validate settings, build adapters, per-project resolver</td>
+</tr>
+<tr>
+<td>Queue</td>
+<td><code>internal/queue</code></td>
+<td>Asynq publisher/handler, namespaced queues, deterministic task IDs</td>
+</tr>
+<tr>
+<td>Workers</td>
+<td><code>internal/worker</code></td>
+<td>Outbox worker, pollers</td>
+</tr>
+<tr>
+<td>Composition root</td>
+<td><code>service.go</code>, <code>cmd/notifykit</code></td>
+<td>Wiring, process roles, migrations</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="architecture-lifecycle-of-one-notification">Lifecycle of one notification</h2>
+<ol>
+<li><strong>Accept.</strong> <code>POST /api/v1/notifications</code>. The key's project is the tenant. Recipient
+   snapshots are upserted into <code>project_users</code>. Eligible recipients are resolved inside
+   the project (preferences, consent, email present / active device). One transaction
+   writes the notification, one delivery per (recipient, channel) — one per device for
+   push — inbox rows, a <code>NOTIFICATION_CREATED</code> outbox event and the idempotency record.
+   Response: <code>202</code> with delivery IDs.</li>
+<li><strong>Publish.</strong> The outbox worker claims due events (scheduled notifications become due at
+   <code>scheduled_at</code>) and enqueues one task per <code>PENDING</code> delivery. Task ID =
+   <code>&lt;prefix&gt;:&lt;project&gt;:delivery:&lt;id&gt;:cycle:&lt;n&gt;:v:&lt;updated_at µs&gt;</code>, so republishing the same
+   state is deduplicated by Asynq.</li>
+<li><strong>Deliver.</strong> A worker loads the delivery by <code>(project_id, delivery_id)</code>, rejects tasks
+   from an older retry cycle, claims it with a token, resolves the project's provider,
+   records a <code>PROCESSING</code> attempt, sends under a heartbeat that renews the lease.</li>
+<li><strong>Classify.</strong></li>
+</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Provider outcome</th>
+<th>Delivery becomes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>accepted</td>
+<td><code>ACCEPTED</code> (provider accepted — not proof of inbox delivery)</td>
+</tr>
+<tr>
+<td><code>TRANSIENT</code> (4xx SMTP, throttling, FCM unavailable, credentials not decryptable)</td>
+<td><code>RETRYING</code> with exponential backoff + jitter, honouring <code>Retry-After</code>; after <code>MaxAttemptsPerCycle</code> → <code>FAILED</code> + dead-lettered</td>
+</tr>
+<tr>
+<td><code>PERMANENT</code> (5xx SMTP, invalid token, provider not configured/disabled)</td>
+<td><code>FAILED</code> (FCM <code>UNREGISTERED</code> also deactivates the device)</td>
+</tr>
+<tr>
+<td><code>AMBIGUOUS</code> (timeout after the request was written)</td>
+<td><code>UNKNOWN</code> — never resent automatically</td>
+</tr>
+</tbody>
+</table></div>
+<ol start="5">
+<li><strong>Retry.</strong> The retry scheduler republishes due <code>RETRYING</code> deliveries and <code>PROCESSING</code>
+   deliveries whose lease expired (worker crash). Asynq's own retries only cover handler
+   crashes / infrastructure errors.</li>
+<li><strong>Manual retry.</strong> <code>POST /api/v1/admin/dlq/{id}/retry</code> moves a dead-lettered delivery to
+   a new retry cycle with a full attempt budget via a <code>DELIVERY_RETRY_REQUESTED</code> outbox event.</li>
+</ol>
+<p><code>DELIVERED</code> exists in the schema but <strong>is not produced</strong>: provider webhooks are planned.</p>
+<h2 id="architecture-tenant-isolation">Tenant isolation</h2>
+<ul>
+<li>The tenant is <strong>only</strong> derived from the API key: <code>ProjectContext{ProjectID, ProjectSlug,
+  KeyID, Scopes}</code> is created by the auth middleware and passed explicitly to every use case.</li>
+<li>Request bodies are decoded strictly: unknown fields — including <code>project_id</code> — are rejected.</li>
+<li>Every tenant-owned table has <code>project_id NOT NULL</code>. Parents expose <code>UNIQUE (project_id, id)</code>
+  and children reference them with <strong>composite foreign keys</strong>, so a delivery can't point at
+  another project's notification, an attempt at another project's delivery, an inbox row at
+  another project's notification.</li>
+<li>Every repository method takes <code>projectID</code> and filters by <code>(project_id, id)</code>. A foreign
+  resource returns the same <code>404</code> as a missing one.</li>
+<li>Platform-wide workers (outbox claim, retry scan) read across projects but carry each row's
+  <code>project_id</code> into every subsequent call; outbox payloads must match the event row's project.</li>
+<li>Queue tasks carry <code>project_id</code>; the worker loads the delivery by <code>(project_id, id)</code>.</li>
+<li>Provider credentials are encrypted with AAD = <code>project_id|channel</code>; a ciphertext copied into
+  another project fails to decrypt. There is no global or cross-project fallback provider.</li>
+<li>Same <code>external_user_id</code> in two projects = two unrelated users.</li>
+</ul>
+<p>All of the above is exercised in <code>service_test.go</code> (<code>TestTenantIsolation</code>,
+<code>TestProviderIsolationVaultAndNoFallback</code>).</p>
+<h2 id="architecture-data-model">Data model</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Key</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>projects</code></td>
+<td><code>id</code>, unique <code>slug</code></td>
+<td><code>ACTIVE</code> / <code>SUSPENDED</code></td>
+</tr>
+<tr>
+<td><code>project_api_keys</code></td>
+<td><code>id</code>, unique <code>key_hash</code></td>
+<td>HMAC only; scopes, env, expiry, revocation, rotation link</td>
+</tr>
+<tr>
+<td><code>project_notification_types</code></td>
+<td><code>(project_id, type)</code></td>
+<td>category <code>SECURITY</code>/<code>TRANSACTIONAL</code>/<code>MARKETING</code>, mandatory</td>
+</tr>
+<tr>
+<td><code>project_provider_configs</code></td>
+<td>unique <code>(project_id, channel)</code></td>
+<td>encrypted credentials, key version, config version, verification</td>
+</tr>
+<tr>
+<td><code>audit_logs</code></td>
+<td><code>id</code></td>
+<td>key, provider, type, project changes</td>
+</tr>
+<tr>
+<td><code>project_users</code></td>
+<td><code>(project_id, external_user_id)</code></td>
+<td>email, name, locale, metadata ≤ 8 KiB</td>
+</tr>
+<tr>
+<td><code>notifications</code></td>
+<td><code>id</code>, unique <code>(project_id, id)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>notification_deliveries</code></td>
+<td><code>id</code>, FK <code>(project_id, notification_id)</code></td>
+<td>lease token, retry cycle, DLQ</td>
+</tr>
+<tr>
+<td><code>notification_delivery_attempts</code></td>
+<td>FK <code>(project_id, delivery_id)</code></td>
+<td>provider type/config id/version, error code</td>
+</tr>
+<tr>
+<td><code>notification_outbox_events</code></td>
+<td><code>id</code>, <code>project_id</code></td>
+<td>lease token</td>
+</tr>
+<tr>
+<td><code>user_notifications</code></td>
+<td><code>(project_id, user_id, notification_id)</code></td>
+<td>inbox</td>
+</tr>
+<tr>
+<td><code>notification_preferences</code></td>
+<td><code>(project_id, user_id, type)</code></td>
+<td>missing row = category default</td>
+</tr>
+<tr>
+<td><code>user_devices</code></td>
+<td>unique <code>(project_id, fcm_token)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>idempotency_keys</code></td>
+<td><code>(project_id, idempotency_key)</code></td>
+<td>24 h TTL, cleaned by workers</td>
+</tr>
+</tbody>
+</table></div>
+<p>Migrations: <code>migrations/000001_create_platform.*.sql</code>, <code>000002_create_tenant_notification_tables.*.sql</code>.</p></section>
+<section id="api"><h1 class="doc-title">API reference</h1><p>Base path <code>/api/v1</code>. JSON only. The machine-readable contract is
+<a href="../api/openapi.yaml"><code>api/openapi.yaml</code></a>; a test checks that it lists exactly the routes
+the server registers.</p>
+<h2 id="api-authentication">Authentication</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Credential</th>
+<th>Header</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Project API key</td>
+<td><code>Authorization: Bearer nk_live_…</code> / <code>nk_test_…</code></td>
+<td>Everything under <code>/api/v1</code> except <code>/platform</code></td>
+</tr>
+<tr>
+<td>Platform token</td>
+<td><code>Authorization: Bearer &lt;NOTIFYKIT_PLATFORM_TOKEN&gt;</code></td>
+<td><code>/api/v1/platform/*</code> only (operator)</td>
+</tr>
+</tbody>
+</table></div>
+<p>A project key identifies <strong>one project</strong>. <code>external_user_id</code> in a path identifies a user
+<em>inside</em> that project; your backend must authenticate its own user before calling.</p>
+<h3 id="api-scopes">Scopes</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Grants</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>notifications:send</code></td>
+<td><code>POST /notifications</code></td>
+</tr>
+<tr>
+<td><code>notifications:read</code></td>
+<td>list/get notifications, deliveries, attempts</td>
+</tr>
+<tr>
+<td><code>users:write</code></td>
+<td><code>PUT/DELETE /users/{id}</code></td>
+</tr>
+<tr>
+<td><code>inbox:read</code> / <code>inbox:write</code></td>
+<td>read inbox / mark read</td>
+</tr>
+<tr>
+<td><code>preferences:read</code> / <code>preferences:write</code></td>
+<td>user preferences</td>
+</tr>
+<tr>
+<td><code>devices:write</code></td>
+<td>register/remove devices</td>
+</tr>
+<tr>
+<td><code>providers:manage</code></td>
+<td>provider configuration and tests</td>
+</tr>
+<tr>
+<td><code>keys:manage</code></td>
+<td>create/list/revoke/rotate keys (may grant any data scope; management scopes only if held)</td>
+</tr>
+<tr>
+<td><code>dlq:manage</code></td>
+<td>dead-letter list/detail/retry</td>
+</tr>
+<tr>
+<td><code>types:manage</code></td>
+<td>notification types</td>
+</tr>
+</tbody>
+</table></div>
+<p>A new project gets a <strong>server key</strong> (all data scopes) and a <strong>management key</strong>
+(<code>providers:manage keys:manage dlq:manage types:manage notifications:read</code>).</p>
+<h2 id="api-envelope">Envelope</h2>
+<div class="code"><div class="bar"><span>json</span><button data-copy>Copy</button></div><pre><code>{ &quot;success&quot;: true,  &quot;data&quot;: { … }, &quot;error&quot;: null }
+{ &quot;success&quot;: false, &quot;data&quot;: null,  &quot;error&quot;: { &quot;code&quot;: &quot;INVALID_REQUEST&quot;, &quot;message&quot;: &quot;…&quot;,
+  &quot;details&quot;: [{ &quot;field&quot;: &quot;channels&quot;, &quot;reason&quot;: &quot;At least one channel is required.&quot; }],
+  &quot;request_id&quot;: &quot;8f97fc72bcb6…&quot; } }
+</code></pre></div>
+<p>Every response carries <code>X-Request-ID</code> (your valid <code>X-Request-ID</code> header is reused).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Code</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td><code>INVALID_REQUEST</code></td>
+<td>Validation, malformed JSON, <strong>unknown field (e.g. <code>project_id</code>)</strong>, bad cursor, unknown type</td>
+</tr>
+<tr>
+<td>401</td>
+<td><code>UNAUTHENTICATED</code></td>
+<td>Missing, malformed, unknown, revoked or expired key; suspended project</td>
+</tr>
+<tr>
+<td>403</td>
+<td><code>FORBIDDEN</code></td>
+<td>Missing scope; granting a management scope you lack</td>
+</tr>
+<tr>
+<td>404</td>
+<td><code>NOT_FOUND</code></td>
+<td>Missing <strong>or another project's</strong> resource; unknown route</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>IDEMPOTENCY_KEY_REUSED</code></td>
+<td>Same Idempotency-Key, different request</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>CONFLICT</code></td>
+<td>Slug taken; a key revoking itself</td>
+</tr>
+<tr>
+<td>413</td>
+<td><code>PAYLOAD_TOO_LARGE</code></td>
+<td>Body &gt; 1 MiB (send/users) or &gt; 64 KiB (management)</td>
+</tr>
+<tr>
+<td>422</td>
+<td><code>NO_ELIGIBLE_RECIPIENTS</code></td>
+<td>Nobody eligible (no email/device, preferences, marketing consent)</td>
+</tr>
+<tr>
+<td>429</td>
+<td><code>RATE_LIMITED</code></td>
+<td>Per-project token bucket empty; <code>Retry-After</code> header</td>
+</tr>
+<tr>
+<td>500</td>
+<td><code>INTERNAL</code></td>
+<td>Unexpected; details only in server logs</td>
+</tr>
+<tr>
+<td>503</td>
+<td><code>SERVICE_UNAVAILABLE</code></td>
+<td>Encryption keys not configured; <code>/readyz</code> dependency down</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="api-send">Send</h2>
+<p><code>POST /api/v1/notifications</code> — scope <code>notifications:send</code></p>
+<div class="code"><div class="bar"><span>json</span><button data-copy>Copy</button></div><pre><code>{
+  &quot;type&quot;: &quot;ORDER_CREATED&quot;,
+  &quot;title&quot;: &quot;Order confirmed&quot;,
+  &quot;body&quot;: &quot;Your order ORD-100 is confirmed.&quot;,
+  &quot;html_body&quot;: &quot;&lt;p&gt;Your order &lt;strong&gt;ORD-100&lt;/strong&gt; is confirmed.&lt;/p&gt;&quot;,
+  &quot;priority&quot;: &quot;NORMAL&quot;,
+  &quot;channels&quot;: [&quot;EMAIL&quot;, &quot;PUSH&quot;],
+  &quot;recipients&quot;: [{ &quot;external_user_id&quot;: &quot;user_123&quot;, &quot;email&quot;: &quot;user@example.com&quot;, &quot;name&quot;: &quot;A User&quot; }],
+  &quot;data&quot;: { &quot;order_id&quot;: &quot;ORD-100&quot; },
+  &quot;scheduled_at&quot;: null
+}
+</code></pre></div>
+<ul>
+<li>Either <code>recipients</code> (≤ 1000 snapshots; upserted into the project's users — omitted fields
+  keep stored values) <strong>or</strong> <code>target</code>: <code>{"type":"ALL_USERS"}</code> / <code>{"type":"SELECTED_USERS","user_ids":[…]}</code>.
+  <code>SEGMENT</code> returns 400 (not implemented).</li>
+<li><code>title</code> = email subject and push title; <code>html_body</code> is required for <code>EMAIL</code>; <code>title</code> and
+  <code>body</code> for <code>PUSH</code>. Limits: <code>html_body</code> 256 KiB, <code>body</code> 16 KiB, <code>data</code> 16 KiB.</li>
+<li><code>priority</code>: <code>HIGH</code> → critical queue, <code>NORMAL</code> (default), <code>LOW</code>.</li>
+<li><code>scheduled_at</code> (UTC): nothing is published, and nothing appears in the inbox, before then.</li>
+</ul>
+<p><code>202 Accepted</code> — the notification is durably stored; delivery is asynchronous.</p>
+<div class="code"><div class="bar"><span>json</span><button data-copy>Copy</button></div><pre><code>{ &quot;success&quot;: true, &quot;error&quot;: null, &quot;data&quot;: {
+  &quot;notification_id&quot;: &quot;24641609-…&quot;, &quot;status&quot;: &quot;ACCEPTED&quot;, &quot;scheduled_at&quot;: null,
+  &quot;recipient_count&quot;: 1, &quot;email_deliveries&quot;: 1, &quot;push_deliveries&quot;: 1,
+  &quot;deliveries&quot;: [
+    { &quot;delivery_id&quot;: &quot;7b7c…&quot;, &quot;external_user_id&quot;: &quot;user_123&quot;, &quot;channel&quot;: &quot;EMAIL&quot;, &quot;status&quot;: &quot;PENDING&quot; },
+    { &quot;delivery_id&quot;: &quot;91aa…&quot;, &quot;external_user_id&quot;: &quot;user_123&quot;, &quot;channel&quot;: &quot;PUSH&quot;,  &quot;status&quot;: &quot;PENDING&quot; }
+  ],
+  &quot;deliveries_truncated&quot;: false } }
+</code></pre></div>
+<h3 id="api-idempotency">Idempotency</h3>
+<p>Send <code>Idempotency-Key: &lt;1-255 printable ASCII&gt;</code> (e.g. <code>order-created-ORD-100</code>).</p>
+<ul>
+<li>Same key + same request (compared after JSON canonicalisation, so formatting doesn't
+  matter) → the original <code>202</code> body, header <code>Idempotent-Replayed: true</code>.</li>
+<li>Same key + different request → <code>409 IDEMPOTENCY_KEY_REUSED</code>.</li>
+<li>Concurrent duplicates wait on a PostgreSQL unique key; exactly one notification is created.</li>
+<li>Keys are per project and kept 24 h.</li>
+</ul>
+<p>This prevents duplicate <em>acceptance</em>. It does not make provider delivery exactly-once.</p>
+<h2 id="api-status-and-history-scope-notificationsread">Status and history (scope <code>notifications:read</code>)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /notifications?limit=20&amp;cursor=…</code></td>
+<td><code>{items:[notification], next_cursor}</code> newest first</td>
+</tr>
+<tr>
+<td><code>GET /notifications/{id}</code></td>
+<td>notification incl. <code>html_body</code></td>
+</tr>
+<tr>
+<td><code>GET /notifications/{id}/deliveries</code></td>
+<td><code>{items:[delivery]}</code></td>
+</tr>
+<tr>
+<td><code>GET /deliveries/{id}</code></td>
+<td>delivery: <code>status</code>, masked <code>recipient</code>, <code>attempt_count</code>, <code>retry_cycle</code>, <code>next_retry_at</code>, <code>sent_at</code>, <code>dead_lettered_at</code>, <code>provider_message_id</code>, <code>failure_reason</code></td>
+</tr>
+<tr>
+<td><code>GET /deliveries/{id}/attempts</code></td>
+<td><code>{items:[{attempt_number, retry_cycle, status, provider_type, provider_config_version, error_code, error_message, attempted_at}]}</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Delivery statuses: <code>PENDING</code>, <code>PROCESSING</code>, <code>RETRYING</code>, <code>ACCEPTED</code>, <code>FAILED</code>, <code>UNKNOWN</code>,
+<code>CANCELLED</code>. (<code>DELIVERED</code> is reserved for provider webhooks — planned.)</p>
+<p>Pagination: keyset cursors, <code>limit</code> 1–100 (default 20), stable order <code>(created_at, id)</code>.
+DLQ and platform lists use <code>limit</code>/<code>offset</code>.</p>
+<h2 id="api-users-inbox-preferences-devices">Users, inbox, preferences, devices</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Scope</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PUT /users/{uid}</code></td>
+<td><code>users:write</code></td>
+<td><code>{email?, name?, locale?, metadata?}</code>; omitted/null = keep, <code>""</code> = clear</td>
+</tr>
+<tr>
+<td><code>DELETE /users/{uid}</code></td>
+<td><code>users:write</code></td>
+<td>Deletes recipient, inbox, preferences, devices; deliveries keep audit rows with recipient <code>[deleted]</code>; pending ones <code>CANCELLED</code></td>
+</tr>
+<tr>
+<td><code>GET /users/{uid}/inbox?limit&amp;cursor</code></td>
+<td><code>inbox:read</code></td>
+<td><code>{items, unread_count, next_cursor}</code></td>
+</tr>
+<tr>
+<td><code>PATCH /users/{uid}/inbox/{nid}/read</code></td>
+<td><code>inbox:write</code></td>
+<td>Idempotent</td>
+</tr>
+<tr>
+<td><code>POST /users/{uid}/inbox/read-all</code></td>
+<td><code>inbox:write</code></td>
+<td><code>{updated_count}</code></td>
+</tr>
+<tr>
+<td><code>GET /users/{uid}/preferences</code></td>
+<td><code>preferences:read</code></td>
+<td>Every project type with effective flags</td>
+</tr>
+<tr>
+<td><code>PUT /users/{uid}/preferences</code></td>
+<td><code>preferences:write</code></td>
+<td><code>{"preferences":[{"type","email_enabled","push_enabled"}]}</code></td>
+</tr>
+<tr>
+<td><code>POST /users/{uid}/devices</code></td>
+<td><code>devices:write</code></td>
+<td><code>{"fcm_token","platform": ANDROID\|IOS\|WEB}</code> → 201</td>
+</tr>
+<tr>
+<td><code>DELETE /users/{uid}/devices/{did}</code></td>
+<td><code>devices:write</code></td>
+<td>Deactivates</td>
+</tr>
+</tbody>
+</table></div>
+<p>Consent: a missing preference row means <strong>ON</strong> for <code>SECURITY</code>/<code>TRANSACTIONAL</code> types and
+<strong>OFF</strong> for <code>MARKETING</code> types (explicit opt-in). Mandatory types always deliver and can't be
+switched off (400).</p>
+<h2 id="api-management">Management</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /project</code></td>
+<td>any key — project + calling key's scopes</td>
+</tr>
+<tr>
+<td><code>GET</code> / <code>PUT /project/types</code></td>
+<td><code>types:manage</code> — <code>{"types":[{"type","category","mandatory"}]}</code></td>
+</tr>
+<tr>
+<td><code>GET /project/providers</code></td>
+<td><code>providers:manage</code></td>
+</tr>
+<tr>
+<td><code>PUT /project/providers/{email\|push}</code></td>
+<td><code>providers:manage</code> — see <a href="#providers">providers.md</a></td>
+</tr>
+<tr>
+<td><code>POST /project/providers/{email\|push}/test</code></td>
+<td><code>providers:manage</code></td>
+</tr>
+<tr>
+<td><code>DELETE /project/providers/{email\|push}</code></td>
+<td><code>providers:manage</code></td>
+</tr>
+<tr>
+<td><code>POST /project/api-keys</code></td>
+<td><code>keys:manage</code> — <code>{name, scopes, environment, expires_at}</code> → 201 with <code>secret</code> (once)</td>
+</tr>
+<tr>
+<td><code>GET /project/api-keys</code></td>
+<td><code>keys:manage</code> — metadata only</td>
+</tr>
+<tr>
+<td><code>DELETE /project/api-keys/{kid}</code></td>
+<td><code>keys:manage</code> — 409 for the calling key itself</td>
+</tr>
+<tr>
+<td><code>POST /project/api-keys/{kid}/rotate</code></td>
+<td><code>keys:manage</code> — <code>{overlap_seconds}</code> (default 86400, max 604800)</td>
+</tr>
+<tr>
+<td><code>GET /admin/dlq?limit&amp;offset</code></td>
+<td><code>dlq:manage</code></td>
+</tr>
+<tr>
+<td><code>GET /admin/dlq/{id}</code></td>
+<td><code>dlq:manage</code> — delivery + attempts</td>
+</tr>
+<tr>
+<td><code>POST /admin/dlq/{id}/retry</code></td>
+<td><code>dlq:manage</code> — 202, new retry cycle</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="api-platform-operator">Platform (operator)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /platform/projects</code></td>
+<td><code>{slug, name, environment}</code> → project + <code>management_key</code> + <code>server_key</code> (secrets once)</td>
+</tr>
+<tr>
+<td><code>GET /platform/projects</code></td>
+<td>list</td>
+</tr>
+<tr>
+<td><code>GET /platform/projects/{pid}</code></td>
+<td>get</td>
+</tr>
+<tr>
+<td><code>PATCH /platform/projects/{pid}</code></td>
+<td><code>{"status":"SUSPENDED"\|"ACTIVE"}</code></td>
+</tr>
+<tr>
+<td><code>POST /platform/projects/{pid}/api-keys</code></td>
+<td>create any key (recovery)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The platform API returns 404 when <code>NOTIFYKIT_PLATFORM_TOKEN</code> is not set.</p>
+<h2 id="api-health">Health</h2>
+<p><code>GET /healthz</code> — process liveness, no dependency checks.
+<code>GET /readyz</code> — PostgreSQL (all roles) and Redis (worker roles); reports <code>ok</code>/<code>unavailable</code>
+per dependency, never connection details.</p></section>
+<section id="security"><h1 class="doc-title">Security &amp; privacy</h1><h2 id="security-identities">Identities</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Identity</th>
+<th>Who holds it</th>
+<th>Can</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Platform token (<code>NOTIFYKIT_PLATFORM_TOKEN</code>)</td>
+<td>NotifyKit operator only</td>
+<td>Create/suspend projects, mint keys for any project</td>
+</tr>
+<tr>
+<td>Management key (<code>nk_live_…</code>, management scopes)</td>
+<td>Project admin / CI</td>
+<td>Providers, keys, types, DLQ — for its own project only</td>
+</tr>
+<tr>
+<td>Server key (<code>nk_live_…</code>, data scopes)</td>
+<td>Project backend</td>
+<td>Send, read status, users/inbox/preferences/devices</td>
+</tr>
+<tr>
+<td><code>external_user_id</code></td>
+<td>Not a credential</td>
+<td>Names a user inside the authenticated project</td>
+</tr>
+</tbody>
+</table></div>
+<p>Never put a project key in a browser, mobile app or public repository. Mobile/web
+clients talk to <strong>your</strong> backend, which authenticates the end user and then calls NotifyKit.</p>
+<h2 id="security-api-keys">API keys</h2>
+<ul>
+<li>Format <code>nk_&lt;live|test&gt;_&lt;43 chars base64url&gt;</code> — 256 bits of entropy. The prefix is not secret.</li>
+<li>Stored as <code>HMAC-SHA256(NOTIFYKIT_API_KEY_PEPPER, key)</code> with the prefix and last 4 characters
+  for display. A database leak alone does not allow offline guessing (the pepper lives outside
+  the database). Changing the pepper invalidates every key.</li>
+<li>The raw key is returned exactly once (create, rotate, project creation) and never logged.</li>
+<li>Authentication failures are uniform <code>401</code> (missing, malformed, unknown, revoked, expired,
+  suspended project).</li>
+<li><code>last_used_at</code> is updated at most once per minute per key.</li>
+<li><strong>Rotation</strong> creates a replacement with the same name, scopes and environment and schedules
+  the old key's <code>revoked_at</code> after an overlap (default 24 h, max 7 days, <code>0</code> = immediately).</li>
+<li><strong>Escalation guard:</strong> <code>keys:manage</code> may grant data-plane scopes; it can grant a management
+  scope only if the calling key holds it. A key can't revoke itself.</li>
+<li>Key create/revoke/rotate are written to <code>audit_logs</code>.</li>
+</ul>
+<h2 id="security-provider-credentials">Provider credentials</h2>
+<ul>
+<li>Encrypted with <strong>AES-256-GCM</strong>, random 96-bit nonce per write, keys from
+  <code>NOTIFYKIT_ENCRYPTION_KEYS</code> (<code>version:base64</code>, comma-separated) — outside PostgreSQL and
+  source control. <code>encryption_key_version</code> is stored per row.</li>
+<li>Additional authenticated data = <code>notifykit/provider-credentials/v1|&lt;project_id&gt;|&lt;channel&gt;</code>:
+  ciphertext copied to another project or channel fails authentication.</li>
+<li>Read APIs return only a masked <code>credentials_hint</code> (e.g. <code>password ••••ab12</code>,
+  <code>service account x@y.iam.gserviceaccount.com</code>). Secrets are never logged.</li>
+<li>Decryption happens only in the process that builds the provider adapter, only when the
+  config version changes; the decrypted buffer is cleared after building.</li>
+<li>If decryption fails, the attempt fails <strong>transiently</strong> (<code>PROVIDER_CREDENTIALS_UNAVAILABLE</code>):
+  nothing is sent with other credentials, and fixing the key deployment lets retries succeed.</li>
+<li>No fallback: a project without an enabled provider gets <code>PROVIDER_NOT_CONFIGURED</code>.</li>
+<li>FCM service accounts must use Google's <code>token_uri</code>, so a stored credential can't make
+  NotifyKit send signed assertions to another host.</li>
+</ul>
+<p>Rotation of the encryption key:</p>
+<div class="code"><div class="bar"><span>sh</span><button data-copy>Copy</button></div><pre><code># 1. deploy with both keys, new one active
+NOTIFYKIT_ENCRYPTION_KEYS=&quot;1:&lt;old&gt;,2:&lt;new&gt;&quot;  NOTIFYKIT_ENCRYPTION_ACTIVE_KEY=2
+# 2. re-encrypt every row with key 2
+notifykit reencrypt
+# 3. remove key 1 from the environment
+</code></pre></div>
+<h2 id="security-tenant-isolation">Tenant isolation</h2>
+<p>See <a href="#architecture-tenant-isolation">architecture.md § Tenant isolation</a>. Summary: tenant
+from the key only, strict body decoding (no <code>project_id</code>), <code>project_id</code> on every row with
+composite foreign keys, every query by <code>(project_id, id)</code>, 404 for foreign resources, tasks
+carry and re-verify <code>project_id</code>, credential ciphertext bound to the project.</p>
+<p>Row-level security is <strong>not</strong> enabled; it can be added as defence in depth but does not
+replace the scoped repositories.</p>
+<h2 id="security-input-limits">Input limits</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Send / users body</td>
+<td>1 MiB</td>
+</tr>
+<tr>
+<td>Management body</td>
+<td>64 KiB</td>
+</tr>
+<tr>
+<td>Recipients / user_ids per send</td>
+<td>1000</td>
+</tr>
+<tr>
+<td><code>html_body</code> / <code>body</code> / <code>data</code></td>
+<td>256 KiB / 16 KiB / 16 KiB</td>
+</tr>
+<tr>
+<td>User metadata</td>
+<td>8 KiB JSON object</td>
+</tr>
+<tr>
+<td><code>external_user_id</code></td>
+<td>1–191 chars, no CR/LF/NUL</td>
+</tr>
+<tr>
+<td>Idempotency-Key</td>
+<td>1–255 printable ASCII</td>
+</tr>
+<tr>
+<td>Email headers</td>
+<td>CR/LF rejected (header injection)</td>
+</tr>
+<tr>
+<td>Rate limit</td>
+<td><code>NOTIFYKIT_RATE_LIMIT_RPS</code> / <code>_BURST</code> per project, <strong>per replica</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="security-logging-and-privacy">Logging and privacy</h2>
+<ul>
+<li>Access logs contain method, route pattern, status and duration — never headers, query
+  strings or bodies.</li>
+<li>Recipients are masked in logs (<code>u***@example.com</code>, <code>abcd…wxyz</code>); message bodies are not logged.</li>
+<li>API log lines carry <code>request_id</code> and <code>project_id</code>; worker log lines carry <code>project_id</code> and notification/delivery IDs.</li>
+<li><code>DELETE /users/{id}</code> removes recipient data; delivery rows are retained for audit with the
+  recipient replaced by <code>[deleted]</code>.</li>
+<li>Retention: idempotency records 24 h (cleaned automatically). Notification retention is an
+  operator policy — see <a href="#operations-retention">operations.md</a>.</li>
+</ul>
+<h2 id="security-transport-and-infrastructure">Transport and infrastructure</h2>
+<ul>
+<li>Terminate TLS at the ingress; NotifyKit itself listens on plain HTTP inside the network.</li>
+<li>PostgreSQL and Redis must be private. Use <code>sslmode=require</code> (default when using <code>DB_*</code>
+  variables) / <code>REDIS_TLS=true</code> across untrusted networks.</li>
+<li>Give NotifyKit a database role that owns only its own database.</li>
+</ul></section>
+<section id="providers"><h1 class="doc-title">Providers</h1><p>Each project configures <strong>its own</strong> provider per channel with a management key. A send
+request only chooses channels (<code>EMAIL</code>, <code>PUSH</code>); it never carries credentials.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>Provider</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EMAIL</code></td>
+<td><code>BREVO_SMTP</code> (any STARTTLS SMTP server)</td>
+<td>Implemented</td>
+</tr>
+<tr>
+<td><code>PUSH</code></td>
+<td><code>FIREBASE_FCM</code> (HTTP v1, service account)</td>
+<td>Implemented; tested against a fake FCM API, not yet against real Firebase</td>
+</tr>
+<tr>
+<td><code>EMAIL</code></td>
+<td>SendGrid, Amazon SES</td>
+<td>Planned (add an adapter + <code>provider.Factory</code> case; use cases don't change)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="providers-brevo-smtp">Brevo SMTP</h2>
+<div class="code"><div class="bar"><span>http</span><button data-copy>Copy</button></div><pre><code>PUT /api/v1/project/providers/email
+Authorization: Bearer &lt;management key&gt;
+
+{
+  &quot;provider&quot;: &quot;BREVO_SMTP&quot;,
+  &quot;settings&quot;: {
+    &quot;host&quot;: &quot;smtp-relay.brevo.com&quot;,
+    &quot;port&quot;: 587,
+    &quot;username&quot;: &quot;your-brevo-smtp-login&quot;,
+    &quot;from_email&quot;: &quot;no-reply@your-domain.com&quot;,
+    &quot;from_name&quot;: &quot;Your App&quot;
+  },
+  &quot;credentials&quot;: { &quot;password&quot;: &quot;xsmtpsib-…&quot; },
+  &quot;enabled&quot;: true
+}
+</code></pre></div>
+<p><code>host</code> defaults to <code>smtp-relay.brevo.com</code>, <code>port</code> to <code>587</code>. STARTTLS (TLS ≥ 1.2) is required.
+SMTP errors: 4xx → <code>TRANSIENT</code>, 5xx → <code>PERMANENT</code>, timeouts → <code>AMBIGUOUS</code>.</p>
+<h2 id="providers-firebase-cloud-messaging">Firebase Cloud Messaging</h2>
+<div class="code"><div class="bar"><span>http</span><button data-copy>Copy</button></div><pre><code>PUT /api/v1/project/providers/push
+
+{
+  &quot;provider&quot;: &quot;FIREBASE_FCM&quot;,
+  &quot;settings&quot;: { &quot;firebase_project_id&quot;: &quot;my-firebase-project&quot; },
+  &quot;credentials&quot;: { &quot;service_account_json&quot;: { &quot;type&quot;: &quot;service_account&quot;, &quot;project_id&quot;: &quot;…&quot;,
+                   &quot;private_key&quot;: &quot;-----BEGIN PRIVATE KEY-----…&quot;, &quot;client_email&quot;: &quot;…&quot;,
+                   &quot;token_uri&quot;: &quot;https://oauth2.googleapis.com/token&quot; } }
+}
+</code></pre></div>
+<p><code>service_account_json</code> may be the object or the file contents as a string. The service
+account needs the <em>Firebase Cloud Messaging API Admin</em> role. Access tokens are cached until
+a minute before expiry.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>FCM response</th>
+<th>Classification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UNREGISTERED</code> / 404</td>
+<td><code>PERMANENT</code> <code>FCM_UNREGISTERED</code> — device deactivated</td>
+</tr>
+<tr>
+<td>429 / <code>QUOTA_EXCEEDED</code>, 5xx / <code>UNAVAILABLE</code> / <code>INTERNAL</code></td>
+<td><code>TRANSIENT</code> (honours <code>Retry-After</code>)</td>
+</tr>
+<tr>
+<td>401/403, <code>THIRD_PARTY_AUTH_ERROR</code>, <code>SENDER_ID_MISMATCH</code></td>
+<td><code>PERMANENT</code> <code>FCM_AUTH</code></td>
+</tr>
+<tr>
+<td>other 4xx</td>
+<td><code>PERMANENT</code> <code>FCM_INVALID_REQUEST</code></td>
+</tr>
+<tr>
+<td>timeout after request sent</td>
+<td><code>AMBIGUOUS</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Push <code>data</code> is the notification's <code>data</code> with non-string values JSON-encoded, plus <code>notification_id</code>.</p>
+<h2 id="providers-verify-inspect-disable">Verify, inspect, disable</h2>
+<div class="code"><div class="bar"><span>http</span><button data-copy>Copy</button></div><pre><code>POST   /api/v1/project/providers/email/test     → verification_status VERIFIED | FAILED
+GET    /api/v1/project/providers                → masked metadata only
+PUT    …/providers/email  {&quot;…&quot;, &quot;enabled&quot;: false}
+DELETE /api/v1/project/providers/email
+</code></pre></div>
+<p>The test performs SMTP STARTTLS + AUTH (no email sent) or a Google OAuth token exchange. The
+result is stored on the configuration <strong>version</strong> that was tested.</p>
+<h2 id="providers-versions-and-rotation">Versions and rotation</h2>
+<ul>
+<li>Every <code>PUT</code> replaces the channel's configuration, increments <code>version</code> and resets
+  verification to <code>UNVERIFIED</code>.</li>
+<li>Each delivery attempt records <code>provider_type</code>, <code>provider_config_id</code> and
+  <code>provider_config_version</code>, so history stays accurate across rotations.</li>
+<li>Workers resolve the configuration at send time and rebuild their cached adapter when the
+  version or encryption key version changes — no restart needed.</li>
+<li>To rotate a Brevo key or Firebase service account: <code>PUT</code> the new credentials, <code>POST …/test</code>,
+  then revoke the old credential at the provider.</li>
+</ul>
+<h2 id="providers-errors-without-a-provider">Errors without a provider</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No configuration for the channel</td>
+<td><code>FAILED</code>, attempt <code>error_code</code> <code>PROVIDER_NOT_CONFIGURED</code></td>
+</tr>
+<tr>
+<td><code>enabled: false</code></td>
+<td><code>FAILED</code>, <code>PROVIDER_DISABLED</code></td>
+</tr>
+<tr>
+<td>Credentials can't be decrypted on this worker</td>
+<td><code>RETRYING</code>, <code>PROVIDER_CREDENTIALS_UNAVAILABLE</code></td>
+</tr>
+<tr>
+<td>Stored configuration invalid</td>
+<td><code>FAILED</code>, <code>PROVIDER_CONFIG_INVALID</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>There is never a fallback to another project's or a global provider.</p></section>
+<section id="deployment"><h1 class="doc-title">Deployment</h1><p>One image (<code>deployments/Dockerfile</code>), one binary, several roles.</p>
+<div class="code"><div class="bar"><span>text</span><button data-copy>Copy</button></div><pre><code>notifykit migrate            one-off step per release (before new pods start)
+notifykit serve              NOTIFYKIT_ROLE=api     → REST API (scale for traffic)
+notifykit serve              NOTIFYKIT_ROLE=worker  → outbox, retry scheduler, delivery workers
+notifykit serve              NOTIFYKIT_ROLE=all     → both (local development only)
+notifykit reencrypt          after adding a new encryption key
+notifykit gen-key            prints a random base64 32-byte key
+</code></pre></div>
+<p>Run API and workers as separate deployments so email latency never blocks API traffic.
+Both are stateless; scale horizontally. Every role serves <code>/healthz</code> and <code>/readyz</code>.</p>
+<h2 id="deployment-configuration">Configuration</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DATABASE_URL</code></td>
+<td>—</td>
+<td>NotifyKit's <strong>own</strong> PostgreSQL (or <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, <code>DB_NAME</code>, <code>DB_SSLMODE</code> — default <code>require</code>)</td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_DB_MAX_CONNS</code></td>
+<td>25</td>
+<td>Per process</td>
+</tr>
+<tr>
+<td><code>REDIS_ADDR</code> / <code>REDIS_USERNAME</code> / <code>REDIS_PASSWORD</code> / <code>REDIS_DB</code> / <code>REDIS_TLS</code></td>
+<td><code>localhost:6379</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_ROLE</code></td>
+<td><code>all</code></td>
+<td><code>api</code> · <code>worker</code> · <code>all</code></td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_HTTP_ADDR</code></td>
+<td><code>:8080</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_API_KEY_PEPPER</code></td>
+<td>— <strong>required</strong>, ≥ 32 bytes</td>
+<td>Secret. Changing it invalidates all keys</td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_ENCRYPTION_KEYS</code></td>
+<td>—</td>
+<td><code>1:&lt;base64 32B&gt;[,2:&lt;base64 32B&gt;]</code>. Without it, provider management returns 503</td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_ENCRYPTION_ACTIVE_KEY</code></td>
+<td>1</td>
+<td>Version used for new ciphertexts</td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_PLATFORM_TOKEN</code></td>
+<td>empty (platform API off)</td>
+<td>≥ 32 chars; operator only</td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_RATE_LIMIT_RPS</code> / <code>_BURST</code></td>
+<td>50 / 100</td>
+<td>Per project, per API replica</td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_QUEUE_PREFIX</code></td>
+<td><code>notifykit</code></td>
+<td>Queues <code>&lt;prefix&gt;:notification:{critical,default,low}</code> (weights 6/3/1)</td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_WORKER_CONCURRENCY</code></td>
+<td>10</td>
+<td>Asynq concurrency per worker</td>
+</tr>
+<tr>
+<td><code>NOTIFYKIT_ASYNQ_MAX_RETRY</code></td>
+<td>3</td>
+<td>Crash/infra retries only</td>
+</tr>
+<tr>
+<td><code>NOTIFICATION_LOG_LEVEL</code> / <code>_FORMAT</code> / <code>_FILE</code></td>
+<td><code>info</code> / auto / —</td>
+<td>Use <code>json</code> in production</td>
+</tr>
+</tbody>
+</table></div>
+<p>Delivery defaults (in code, <code>app.DeliveryPolicy</code>): 5 attempts per cycle, email timeout 30 s,
+push 20 s, heartbeat 1 min, backoff 10 s → 15 min with full jitter, leases 5 min.</p>
+<h2 id="deployment-secrets">Secrets</h2>
+<p>Inject <code>NOTIFYKIT_API_KEY_PEPPER</code>, <code>NOTIFYKIT_ENCRYPTION_KEYS</code>, <code>NOTIFYKIT_PLATFORM_TOKEN</code>,
+database and Redis passwords from your secret manager (Kubernetes Secrets, AWS Secrets
+Manager, Vault…). Never bake them into images or commit <code>.env</code>.</p>
+<h2 id="deployment-migrations">Migrations</h2>
+<ul>
+<li>Run <code>notifykit migrate</code> <strong>once per release</strong> as a job before rolling out new pods. A
+  PostgreSQL advisory lock makes accidental concurrent runs safe; applied migrations are
+  checksummed and an edited migration is refused.</li>
+<li>Version table: <code>notifykit_schema_migrations</code>.</li>
+<li>The v2 schema refuses to install into a database that has v1 (per-project) notification tables.</li>
+<li><code>migrate-down</code> drops tables and data — development only, never part of a production deploy.</li>
+<li>Test upgrades against a copy of production first.</li>
+</ul>
+<h2 id="deployment-networking">Networking</h2>
+<div class="code"><div class="bar"><span>text</span><button data-copy>Copy</button></div><pre><code>Internet ─TLS─▶ ingress / load balancer ─▶ api pods :8080
+                                           worker pods (no ingress)
+                     private network ─▶ PostgreSQL, Redis (never public)
+</code></pre></div>
+<ul>
+<li>Publish only the API through TLS ingress. Workers need no inbound traffic except probes.</li>
+<li>Probes: liveness <code>GET /healthz</code>, readiness <code>GET /readyz</code>.</li>
+<li>Graceful shutdown: on SIGTERM the API stops accepting, workers stop polling and drain
+  in-flight tasks (30 s budget). Interrupted outbox events/deliveries are reclaimed after
+  their lease.</li>
+</ul>
+<h2 id="deployment-kubernetes-sketch">Kubernetes sketch</h2>
+<div class="code"><div class="bar"><span>yaml</span><button data-copy>Copy</button></div><pre><code>apiVersion: batch/v1
+kind: Job
+metadata: { name: notifykit-migrate }
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: registry.example.com/notifykit:2.0.0
+          args: [&quot;migrate&quot;]
+          envFrom: [{ secretRef: { name: notifykit } }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: notifykit-api }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: notifykit-api } }
+  template:
+    metadata: { labels: { app: notifykit-api } }
+    spec:
+      containers:
+        - name: api
+          image: registry.example.com/notifykit:2.0.0
+          env: [{ name: NOTIFYKIT_ROLE, value: api }]
+          envFrom: [{ secretRef: { name: notifykit } }]
+          ports: [{ containerPort: 8080 }]
+          livenessProbe: { httpGet: { path: /healthz, port: 8080 } }
+          readinessProbe: { httpGet: { path: /readyz, port: 8080 } }
+# notifykit-worker: same, NOTIFYKIT_ROLE=worker, no Service/Ingress.
+</code></pre></div>
+<h2 id="deployment-scaling-notes">Scaling notes</h2>
+<ul>
+<li>API: CPU-light; scale on request rate. The rate limiter is per replica, so the effective
+  per-project limit is <code>replicas × RPS</code>.</li>
+<li>Workers: scale on queue depth. Each worker uses <code>NOTIFYKIT_WORKER_CONCURRENCY</code> DB
+  connections at most for deliveries; size <code>NOTIFYKIT_DB_MAX_CONNS</code> accordingly.</li>
+<li><code>ALL_USERS</code> sends to very large projects build all deliveries in one request/transaction
+  (batched inserts of 500). Paginated fan-out for bulk campaigns is planned.</li>
+</ul></section>
+<section id="operations"><h1 class="doc-title">Operations</h1><h2 id="operations-health">Health</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Meaning</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /healthz</code></td>
+<td>Process is running</td>
+<td>Liveness — does not fail when a dependency is down</td>
+</tr>
+<tr>
+<td><code>GET /readyz</code></td>
+<td>PostgreSQL (all roles) + Redis (worker roles) reachable</td>
+<td>Readiness — 503 with <code>{"postgres":"ok","redis":"unavailable"}</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="operations-logs">Logs</h2>
+<p>Structured <code>slog</code> (<code>NOTIFICATION_LOG_FORMAT=json</code> in production). Correlation fields:
+<code>request_id</code>, <code>project_id</code>, <code>key_id</code>, <code>notification_id</code>, <code>delivery_id</code>, <code>retry_cycle</code>,
+<code>attempt</code>, <code>cycle_attempt</code>, <code>provider_type</code>, <code>provider_config_version</code>, <code>decision</code>,
+<code>error_code</code>. Secrets, auth headers, bodies and full recipients are never logged.</p>
+<p>Useful events: <code>http.request</code>, <code>send.stored</code>, <code>send.no_recipients</code>, <code>outbox.event_processed</code>,
+<code>outbox.event_retry_scheduled</code>, <code>outbox.event_dead</code>, <code>delivery.accepted</code>,
+<code>delivery.retry_scheduled</code>, <code>delivery.failed_permanently</code>, <code>delivery.outcome_unknown</code>,
+<code>delivery.dead_lettered</code>, <code>retry_scheduler.republished</code>, <code>provider.credentials_unavailable</code>,
+<code>dlq_retry.requested</code>, <code>audit.record_failed</code>.</p>
+<h2 id="operations-metrics">Metrics</h2>
+<p>A Prometheus endpoint is <strong>planned</strong>. Until then, derive metrics from logs or SQL:</p>
+<div class="code"><div class="bar"><span>sql</span><button data-copy>Copy</button></div><pre><code>-- outbox lag (alert if &gt; 1 min)
+SELECT NOW() - MIN(next_retry_at) FROM notification_outbox_events
+WHERE status = 'PENDING' AND next_retry_at &lt;= NOW();
+
+-- outbox events that gave up (alert if &gt; 0)
+SELECT project_id, event_type, last_error, updated_at FROM notification_outbox_events WHERE status = 'FAILED';
+
+-- deliveries by project/status, last hour
+SELECT project_id, channel, status, COUNT(*) FROM notification_deliveries
+WHERE created_at &gt; NOW() - INTERVAL '1 hour' GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+
+-- DLQ size and age per project
+SELECT project_id, COUNT(*), MIN(dead_lettered_at) FROM notification_deliveries
+WHERE dead_lettered_at IS NOT NULL GROUP BY 1;
+
+-- ambiguous outcomes needing reconciliation
+SELECT project_id, COUNT(*) FROM notification_deliveries WHERE status = 'UNKNOWN' GROUP BY 1;
+
+-- provider errors by code, last hour
+SELECT d.project_id, a.provider_type, a.error_code, COUNT(*)
+FROM notification_delivery_attempts a JOIN notification_deliveries d ON d.id = a.delivery_id
+WHERE a.status = 'FAILED' AND a.attempted_at &gt; NOW() - INTERVAL '1 hour' GROUP BY 1, 2, 3;
+</code></pre></div>
+<p>Also alert on: rising <code>401</code> rates (<code>http.request status=401</code>), <code>429</code> per project,
+<code>provider.credentials_unavailable</code>, readiness failures.</p>
+<h2 id="operations-runbooks">Runbooks</h2>
+<p><strong>A project's emails stopped.</strong>
+1. <code>GET /api/v1/project/providers</code> (management key): <code>enabled</code>, <code>verification_status</code>, <code>version</code>.
+2. <code>POST /api/v1/project/providers/email/test</code>.
+3. <code>GET /api/v1/deliveries/{id}/attempts</code> → <code>error_code</code> (<code>PROVIDER_NOT_CONFIGURED</code>,
+   <code>PROVIDER_DISABLED</code>, <code>SMTP_PERMANENT</code>, <code>SMTP_TEMPORARY</code>, …).
+4. Fix credentials with <code>PUT …/providers/email</code>; transient failures retry automatically,
+   dead-lettered ones need a manual retry.</p>
+<p><strong>Dead-letter queue is growing.</strong> Inspect <code>GET /api/v1/admin/dlq</code> and <code>/admin/dlq/{id}</code>;
+after fixing the cause, <code>POST /admin/dlq/{id}/retry</code> (new cycle, full attempt budget). Retries
+are audited with the calling key.</p>
+<p><strong><code>UNKNOWN</code> deliveries.</strong> The provider may have accepted the message (timeout mid-send).
+Check the provider's logs/dashboard for the recipient and time before retrying; NotifyKit
+deliberately does not resend these.</p>
+<p><strong>Outbox events <code>FAILED</code>.</strong> They exhausted 10 publish attempts (Redis down for a long time).
+After Redis is healthy: <code>UPDATE notification_outbox_events SET status='PENDING', attempts=0,
+next_retry_at=NOW() WHERE status='FAILED' AND id = '…';</code> — publishing is idempotent.</p>
+<p><strong>Worker crashed mid-send.</strong> Nothing to do: the lease (5 min) expires and the retry scheduler
+republishes; the abandoned attempt is marked <code>LEASE_EXPIRED</code>. A duplicate email is possible if
+the provider had already accepted it (at-least-once).</p>
+<p><strong>Encryption key rotation.</strong> See <a href="#security-provider-credentials">security.md</a>.</p>
+<p><strong>Compromised API key.</strong> <code>DELETE /api/v1/project/api-keys/{kid}</code> (management key) or, if the
+management key is compromised, suspend the project via the platform API, mint a new
+management key with <code>POST /api/v1/platform/projects/{pid}/api-keys</code>, revoke the old keys and
+reactivate.</p>
+<h2 id="operations-retention">Retention</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Default</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>idempotency_keys</code></td>
+<td>24 h</td>
+<td>Deleted automatically by workers</td>
+</tr>
+<tr>
+<td><code>notification_outbox_events</code> (<code>PROCESSED</code>)</td>
+<td>kept</td>
+<td>Schedule cleanup, e.g. 30 days</td>
+</tr>
+<tr>
+<td>notifications / deliveries / attempts / inbox</td>
+<td>kept</td>
+<td>Define per your policy; deleting a notification cascades</td>
+</tr>
+<tr>
+<td><code>audit_logs</code></td>
+<td>kept</td>
+<td>Keep per compliance requirements</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code"><div class="bar"><span>sql</span><button data-copy>Copy</button></div><pre><code>DELETE FROM notification_outbox_events WHERE status = 'PROCESSED' AND processed_at &lt; NOW() - INTERVAL '30 days';
+DELETE FROM notifications n WHERE created_at &lt; NOW() - INTERVAL '180 days'
+  AND NOT EXISTS (SELECT 1 FROM notification_deliveries d
+                  WHERE d.project_id = n.project_id AND d.notification_id = n.id
+                    AND d.status IN ('PENDING','PROCESSING','RETRYING'));
+</code></pre></div>
+<h2 id="operations-delivery-guarantee">Delivery guarantee</h2>
+<p>At-least-once processing. Idempotency keys stop duplicate <em>acceptance</em>; deterministic task
+IDs, claim tokens and leases stop duplicate <em>processing</em>; but a provider can accept a message
+just before a worker crashes, so exactly-once email/push is not guaranteed.</p></section>
+<section id="migration"><h1 class="doc-title">Migration from v1</h1><p>v1 was a Go <strong>library</strong> (<code>notifykit.New(cfg)</code> inside each application) or a <strong>standalone
+service per project</strong>, always using the <strong>project's own database</strong> and reading its <code>users</code>
+table. v2 is <strong>one central multi-tenant service</strong> with its own database. The v1 code is
+preserved in git history (commit <code>v1: per-project notifykit (baseline)</code>).</p>
+<h2 id="migration-phase-0-audit-what-v1-actually-was">Phase 0 audit (what v1 actually was)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>v1 source</th>
+<th>v2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deployment</td>
+<td>Library in each app, or one service per project</td>
+<td>One central service, roles <code>api</code> / <code>worker</code></td>
+</tr>
+<tr>
+<td>Database</td>
+<td>Project's DB, tables without <code>project_id</code></td>
+<td>NotifyKit-owned DB, <code>project_id</code> everywhere, composite FKs</td>
+</tr>
+<tr>
+<td>Tenant</td>
+<td>Process config <code>ProjectID</code> (only a queue prefix)</td>
+<td>Authenticated from the API key</td>
+</tr>
+<tr>
+<td>Users</td>
+<td>SQL join on the client's <code>users</code> table (<code>UserSource</code>)</td>
+<td><code>project_users</code> by <code>external_user_id</code>, synced or snapshotted</td>
+</tr>
+<tr>
+<td>Auth</td>
+<td>Host's <code>HTTP.UserID</code> callback; standalone: shared token + trusted <code>X-User-ID</code></td>
+<td>Per-project hashed API keys with scopes, rotation, revocation</td>
+</tr>
+<tr>
+<td>Admin</td>
+<td><code>Admin.IDs</code> / <code>IsAdmin</code> callback</td>
+<td>Management scopes; platform token for operators</td>
+</tr>
+<tr>
+<td>Provider credentials</td>
+<td>One SMTP config per process (env)</td>
+<td>Encrypted per project and channel</td>
+</tr>
+<tr>
+<td>Push</td>
+<td>Interface only, no adapter</td>
+<td>FCM HTTP v1 adapter</td>
+</tr>
+<tr>
+<td>Types</td>
+<td>Process-wide registry</td>
+<td>Per project (<code>project_notification_types</code>) with categories</td>
+</tr>
+<tr>
+<td>Consent</td>
+<td>Missing preference = enabled for all types</td>
+<td>Missing preference = <strong>off</strong> for <code>MARKETING</code></td>
+</tr>
+<tr>
+<td>Routes</td>
+<td><code>/api/v1/notification/*</code> (admin), <code>/api/v1/notifications/*</code> (user JWT)</td>
+<td>See <a href="#api">api.md</a></td>
+</tr>
+<tr>
+<td>Error envelope</td>
+<td><code>{"success":false,"error":"msg"}</code></td>
+<td><code>{"success":false,"data":null,"error":{code,message,details,request_id}}</code></td>
+</tr>
+<tr>
+<td>Idempotency</td>
+<td>none</td>
+<td><code>Idempotency-Key</code> on send</td>
+</tr>
+<tr>
+<td>Kept unchanged</td>
+<td>outbox, claim tokens, leases, heartbeats, retry cycles, retry scheduler, DLQ + manual retry, attempt history, error classification, Brevo SMTP adapter</td>
+<td>✓ (now tenant-scoped)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Removed (explicitly, not silently): the Go library facade (<code>notifykit.New</code> for embedding),
+<code>UserSource</code> / client-users-table access, <code>HTTP.UserID</code> and <code>Admin.IDs</code> callbacks, the
+per-project standalone command, and the unused, unscoped template interfaces (templates are
+planned again as project-scoped).</p>
+<h2 id="migration-breaking-api-changes">Breaking API changes</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>v1</th>
+<th>v2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /api/v1/notification/send</code> (admin JWT)</td>
+<td><code>POST /api/v1/notifications</code> (server key)</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/notifications</code> (user JWT inbox)</td>
+<td><code>GET /api/v1/users/{uid}/inbox</code> (server key; your backend authenticates the user)</td>
+</tr>
+<tr>
+<td><code>PATCH /api/v1/notifications/{id}/read</code></td>
+<td><code>PATCH /api/v1/users/{uid}/inbox/{id}/read</code></td>
+</tr>
+<tr>
+<td><code>PATCH /api/v1/notifications/read-all</code></td>
+<td><code>POST /api/v1/users/{uid}/inbox/read-all</code></td>
+</tr>
+<tr>
+<td><code>GET/PUT /api/v1/notifications/preferences</code></td>
+<td><code>GET/PUT /api/v1/users/{uid}/preferences</code></td>
+</tr>
+<tr>
+<td><code>POST /api/v1/notifications/devices</code></td>
+<td><code>POST /api/v1/users/{uid}/devices</code></td>
+</tr>
+<tr>
+<td><code>DELETE /api/v1/notifications/devices/{id}</code></td>
+<td><code>DELETE /api/v1/users/{uid}/devices/{id}</code></td>
+</tr>
+<tr>
+<td><code>GET /api/v1/notification/dead-letter-deliveries[/{id}]</code></td>
+<td><code>GET /api/v1/admin/dlq[/{id}]</code></td>
+</tr>
+<tr>
+<td><code>POST /api/v1/notification/dead-letters/{id}/retry</code></td>
+<td><code>POST /api/v1/admin/dlq/{id}/retry</code></td>
+</tr>
+<tr>
+<td><code>target</code> required</td>
+<td><code>recipients</code> (snapshots) or <code>target</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="migration-cutover-plan-phase-6">Cutover plan (Phase 6)</h2>
+<p>Not executed — this is the plan for moving go-auth-ddd (or any v1 deployment).</p>
+<ol>
+<li><strong>Deploy v2 next to v1.</strong> New database, <code>notifykit migrate</code>, workers + API. v1 keeps running.</li>
+<li><strong>Register the project.</strong> <code>POST /api/v1/platform/projects {"slug":"go-auth-ddd"}</code>; store
+   both keys in go-auth-ddd's secret manager. Configure its Brevo credentials with
+   <code>PUT /api/v1/project/providers/email</code> and run <code>…/test</code>. Keep the same 8 types (the default).</li>
+<li><strong>Sync users.</strong> One-off job in go-auth-ddd: for every user <code>PUT /api/v1/users/{id}</code> with
+   email and name; afterwards call it on sign-up / email change (or rely on <code>recipients</code>
+   snapshots in each send).</li>
+<li><strong>Copy preferences and devices</strong> (optional, keeps user choices). From the v1 database:</li>
+</ol>
+<p><code>sql
+   -- run against v1, load into v2 with the project's id substituted
+   COPY (SELECT user_id, type, email_enabled, push_enabled FROM notification_preferences) TO STDOUT CSV;
+   COPY (SELECT user_id, fcm_token, platform, is_active FROM user_devices) TO STDOUT CSV;</code>
+   <code>sql
+   -- v2, inside one transaction, after creating staging tables from the CSVs
+   INSERT INTO project_users (project_id, external_user_id)
+     SELECT :project_id, user_id FROM staging_prefs UNION SELECT :project_id, user_id FROM staging_devices
+     ON CONFLICT DO NOTHING;
+   INSERT INTO notification_preferences (project_id, user_id, type, email_enabled, push_enabled)
+     SELECT :project_id, user_id, type, email_enabled, push_enabled FROM staging_prefs;
+   INSERT INTO user_devices (id, project_id, user_id, fcm_token, platform, is_active)
+     SELECT gen_random_uuid()::text, :project_id, user_id, fcm_token, platform, is_active FROM staging_devices
+     ON CONFLICT (project_id, fcm_token) DO NOTHING;</code>
+   Note: v1 treated a missing MARKETING preference as consent. v2 does not — to keep v1
+   behaviour for existing users you must insert explicit opt-in rows, which is a product/legal
+   decision, not a technical default.
+5. <strong>History (optional).</strong> Old notifications/deliveries can stay in the v1 database for audit;
+   copying them is possible with the same pattern (add <code>project_id</code>), but is not needed for
+   sending.
+6. <strong>Switch sends</strong> in go-auth-ddd from the in-process module to the REST API behind a feature
+   flag; pilot with one notification type (e.g. <code>ORDER_CREATED</code>), compare delivery outcomes.
+7. <strong>Switch inbox/preferences/devices</strong> routes in go-auth-ddd to proxy to v2 (go-auth-ddd
+   authenticates its JWT, then calls <code>/api/v1/users/{its user id}/…</code>).
+8. <strong>Drain v1:</strong> stop v1 sends, let its outbox and retries finish, check
+   <code>SELECT status, COUNT(*) FROM notification_deliveries GROUP BY 1</code> has no
+   <code>PENDING/PROCESSING/RETRYING</code>, then stop v1 workers.
+9. <strong>Rollback:</strong> until step 8, flip the feature flag back; v1 is untouched.
+10. Back up both databases before steps 4–8. Verify counts per project after every copy.</p></section>
+<footer>NotifyKit v2 · generated from README.md and docs/*.md · OpenAPI: api/openapi.yaml</footer>
+</main>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){
+  navigator.clipboard.writeText(b.closest('.code').querySelector('pre').innerText).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1200)})})});
+var links=[].slice.call(document.querySelectorAll('.sidebar a')),byId={};links.forEach(function(a){byId[a.getAttribute('href').slice(1)]=a});
+var obs=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&byId[e.target.id]){links.forEach(function(a){a.classList.remove('active')});byId[e.target.id].classList.add('active')}})},{rootMargin:'-8% 0px -85% 0px'});
+document.querySelectorAll('main section[id], main h2[id]').forEach(function(s){obs.observe(s)});
+</script>
+</body>
+</html>
