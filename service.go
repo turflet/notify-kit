@@ -105,6 +105,7 @@ func New(cfg Config, db *sql.DB, opts Options) (*Service, error) {
 		Providers: s.providers,
 		Types:     app.NewTypeService(types, audit),
 		Projects:  app.NewProjectService(postgres.NewProjectRepository(db), keySvc, audit),
+		Stats:     postgres.NewStatsRepository(db),
 	}, httpapi.Config{
 		PlatformToken:  cfg.PlatformToken,
 		RateLimitRPS:   cfg.RateLimitRPS,
