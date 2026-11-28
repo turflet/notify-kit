@@ -441,6 +441,93 @@ paths:
             schema: { $ref: "#/components/schemas/CreateKeyRequest" }
       responses:
         "201": { $ref: "#/components/responses/Ok" }
+  /api/v1/platform/projects/{pid}/overview:
+    get:
+      tags: [Dashboard]
+      security: [{ platformToken: [] }]
+      summary: Aggregates for one project (deliveries by status, hourly series, provider errors, DLQ, outbox)
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string } }
+        - { name: hours, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 720, default: 24 } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/platform/projects/{pid}/notifications:
+    get:
+      tags: [Dashboard]
+      security: [{ platformToken: [] }]
+      summary: Same as GET /api/v1/notifications, for the project in the path
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/platform/projects/{pid}/notifications/{id}/deliveries:
+    get:
+      tags: [Dashboard]
+      security: [{ platformToken: [] }]
+      summary: Deliveries of one notification (recipients masked)
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/platform/projects/{pid}/deliveries/{id}/attempts:
+    get:
+      tags: [Dashboard]
+      security: [{ platformToken: [] }]
+      summary: Attempt history of one delivery
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/platform/projects/{pid}/providers:
+    get:
+      tags: [Dashboard]
+      security: [{ platformToken: [] }]
+      summary: Provider configs of the project (credentials masked)
+      parameters: [{ name: pid, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/platform/projects/{pid}/dlq:
+    get:
+      tags: [Dashboard]
+      security: [{ platformToken: [] }]
+      summary: Dead-lettered deliveries of the project
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+        - { name: offset, in: query, required: false, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/v1/platform/projects/{pid}/dlq/{id}/retry:
+    post:
+      tags: [Dashboard]
+      security: [{ platformToken: [] }]
+      summary: Retry a dead-lettered delivery (audited as "platform")
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "202": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/Error" }
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Redirects to /dashboard/
+      responses:
+        "301": { description: Redirect }
+  /dashboard/{file...}:
+    get:
+      tags: [Dashboard]
+      summary: Operator dashboard web page (static; data is loaded with the platform token)
+      parameters: [{ name: file..., in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: HTML, JavaScript or CSS }
 
 components:
   securitySchemes:

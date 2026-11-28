@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>NotifyKit · Dashboard</title>
+<link rel="stylesheet" href="/dashboard/app.css">
+<script src="/dashboard/app.js" defer></script>
+</head>
+<body>
+<section id="login" class="login" hidden>
+  <form id="loginForm" class="card login-card" autocomplete="off">
+    <h1>NotifyKit</h1>
+    <p class="muted">Operator dashboard. Sign in with the platform token (<code>NOTIFYKIT_PLATFORM_TOKEN</code>).</p>
+    <label for="token">Platform token</label>
+    <input id="token" type="password" required spellcheck="false" autocomplete="off">
+    <p id="loginError" class="error" hidden></p>
+    <button type="submit" class="primary">Sign in</button>
+    <p class="muted small">Kept in this tab only (sessionStorage). Closing the tab signs you out.</p>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <header class="topbar">
+    <div class="brand">NotifyKit <span class="muted">dashboard</span></div>
+    <div class="controls">
+      <select id="project" aria-label="Project"></select>
+      <select id="range" aria-label="Time range">
+        <option value="1">Last hour</option>
+        <option value="24" selected>Last 24 hours</option>
+        <option value="168">Last 7 days</option>
+        <option value="720">Last 30 days</option>
+      </select>
+      <label class="toggle"><input id="auto" type="checkbox" checked> Auto-refresh</label>
+      <button id="refresh">Refresh</button>
+      <button id="logout" class="ghost">Sign out</button>
+    </div>
+  </header>
+
+  <p id="banner" class="banner error" hidden></p>
+  <p class="muted small updated">Updated <span id="updated">–</span></p>
+
+  <section class="tiles" id="tiles"></section>
+
+  <section class="grid">
+    <div class="card span2">
+      <h2>Deliveries per hour</h2>
+      <div id="chart" class="chart"></div>
+      <div class="legend"><span class="sw total"></span>Total <span class="sw failed"></span>Failed / unknown</div>
+    </div>
+    <div class="card">
+      <h2>Providers</h2>
+      <div id="providers"></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Deliveries by status</h2>
+      <div id="statuses"></div>
+    </div>
+    <div class="card span2">
+      <h2>Provider errors</h2>
+      <div id="errors"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Recent notifications <span class="muted small">click a row for deliveries and attempts</span></h2>
+    <div id="notifications"></div>
+    <button id="more" class="ghost" hidden>Load more</button>
+  </section>
+
+  <section class="card">
+    <h2>Dead-letter queue</h2>
+    <div id="dlq"></div>
+  </section>
+</main>
+</body>
+</html>

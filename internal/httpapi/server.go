@@ -31,6 +31,7 @@ type Services struct {
 	Providers *app.ProviderService
 	Types     *app.TypeService
 	Projects  *app.ProjectService
+	Stats     StatsReader // optional: dashboard overview
 }
 
 // Config tunes the API.
@@ -113,6 +114,17 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/platform/projects/{pid}", s.withPlatform(s.getPlatformProject))
 	mux.Handle("PATCH /api/v1/platform/projects/{pid}", s.withPlatform(s.patchProject))
 	mux.Handle("POST /api/v1/platform/projects/{pid}/api-keys", s.withPlatform(s.createPlatformKey))
+
+	// Operator dashboard: read views of one project + DLQ retry (platform token).
+	mux.Handle("GET /api/v1/platform/projects/{pid}/overview", s.asProject(s.projectOverview))
+	mux.Handle("GET /api/v1/platform/projects/{pid}/notifications", s.asProject(s.listNotifications))
+	mux.Handle("GET /api/v1/platform/projects/{pid}/notifications/{id}/deliveries", s.asProject(s.notificationDeliveries))
+	mux.Handle("GET /api/v1/platform/projects/{pid}/deliveries/{id}/attempts", s.asProject(s.deliveryAttempts))
+	mux.Handle("GET /api/v1/platform/projects/{pid}/providers", s.asProject(s.listProviders))
+	mux.Handle("GET /api/v1/platform/projects/{pid}/dlq", s.asProject(s.listDLQ))
+	mux.Handle("POST /api/v1/platform/projects/{pid}/dlq/{id}/retry", s.asProject(s.platformRetryDLQ))
+	mux.HandleFunc("GET /dashboard", s.dashboardRedirect)
+	mux.HandleFunc("GET /dashboard/{file...}", s.dashboardAsset)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, &apiError{http.StatusNotFound, CodeNotFound, "route not found", nil})
