@@ -1,0 +1,10 @@
+# Caddy gets and renews a Let's Encrypt certificate for NOTIFYKIT_DOMAIN automatically.
+# No domain? Use <your-vm-ip>.sslip.io (e.g. 140.238.1.2.sslip.io); it resolves to the IP.
+{
+	email {$ACME_EMAIL}
+}
+
+{$NOTIFYKIT_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:8080
+}

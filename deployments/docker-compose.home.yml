@@ -1,0 +1,81 @@
+# Home server / old laptop topology: no public IP or open router ports needed.
+#   Internet ─HTTPS─▶ Cloudflare edge ─tunnel (outbound only)─▶ cloudflared ─▶ api :8080
+#   worker, postgres, redis: private Docker network only, nothing published on the laptop.
+#
+# Run from the deployments/ folder:
+#   docker compose -f docker-compose.home.yml --env-file .env up -d --build
+#
+# deployments/.env: generate with home/gen-env.sh, then paste CLOUDFLARE_TUNNEL_TOKEN into it.
+x-notifykit-env: &env
+  DATABASE_URL: postgres://notifykit:${POSTGRES_PASSWORD:?}@postgres:5432/notifykit?sslmode=disable  # private network only
+  REDIS_ADDR: redis:6379
+  NOTIFYKIT_API_KEY_PEPPER: ${NOTIFYKIT_API_KEY_PEPPER:?}
+  NOTIFYKIT_ENCRYPTION_KEYS: "1:${NOTIFYKIT_ENCRYPTION_KEY_1:?}"
+  NOTIFYKIT_ENCRYPTION_ACTIVE_KEY: "1"
+  NOTIFYKIT_PLATFORM_TOKEN: ${NOTIFYKIT_PLATFORM_TOKEN:?}
+  NOTIFICATION_LOG_FORMAT: json
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set it from the Cloudflare Zero Trust dashboard}
+    depends_on: [api]
+    <<: *logging
+
+  migrate:
+    build: { context: .., dockerfile: deployments/Dockerfile }
+    image: notifykit:local
+    command: ["migrate"]
+    environment: *env
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+    <<: *logging
+
+  api:
+    build: { context: .., dockerfile: deployments/Dockerfile }
+    image: notifykit:local
+    restart: unless-stopped
+    environment: { <<: *env, NOTIFYKIT_ROLE: api }
+    expose: ["8080"]
+    ports: ["127.0.0.1:8080:8080"]   # laptop-local only, for curl/debugging; the tunnel is the public path
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    <<: *logging
+
+  worker:
+    build: { context: .., dockerfile: deployments/Dockerfile }
+    image: notifykit:local
+    restart: unless-stopped
+    environment: { <<: *env, NOTIFYKIT_ROLE: worker }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    <<: *logging
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: notifykit, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}", POSTGRES_DB: notifykit }
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "notifykit"], interval: 2s, retries: 30 }
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    <<: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redisdata:/data"]
+    <<: *logging
+
+volumes:
+  pgdata:
+  redisdata:

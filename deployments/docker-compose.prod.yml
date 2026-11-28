@@ -1,0 +1,87 @@
+# Single-VM production topology (e.g. Oracle Cloud Always Free).
+#   Internet ─TLS─▶ caddy :443 ─▶ api :8080
+#   worker, postgres, redis: private Docker network only, no published ports.
+#
+# Run from the deployments/ folder:
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+#
+# Secrets come from deployments/.env (generate with oracle/gen-env.sh, never commit it).
+x-notifykit-env: &env
+  DATABASE_URL: postgres://notifykit:${POSTGRES_PASSWORD:?}@postgres:5432/notifykit?sslmode=disable  # private network only
+  REDIS_ADDR: redis:6379
+  NOTIFYKIT_API_KEY_PEPPER: ${NOTIFYKIT_API_KEY_PEPPER:?}
+  NOTIFYKIT_ENCRYPTION_KEYS: "1:${NOTIFYKIT_ENCRYPTION_KEY_1:?}"
+  NOTIFYKIT_ENCRYPTION_ACTIVE_KEY: "1"
+  NOTIFYKIT_PLATFORM_TOKEN: ${NOTIFYKIT_PLATFORM_TOKEN:?}
+  NOTIFICATION_LOG_FORMAT: json
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }   # keep the boot disk from filling up
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      NOTIFYKIT_DOMAIN: ${NOTIFYKIT_DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data        # TLS certificates; keep across restarts
+      - caddyconfig:/config
+    depends_on: [api]
+    <<: *logging
+
+  migrate:
+    build: { context: .., dockerfile: deployments/Dockerfile }
+    image: notifykit:local
+    command: ["migrate"]
+    environment: *env
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+    <<: *logging
+
+  api:
+    build: { context: .., dockerfile: deployments/Dockerfile }
+    image: notifykit:local
+    restart: unless-stopped
+    environment: { <<: *env, NOTIFYKIT_ROLE: api }
+    expose: ["8080"]           # reachable only through caddy
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    <<: *logging
+
+  worker:
+    build: { context: .., dockerfile: deployments/Dockerfile }
+    image: notifykit:local
+    restart: unless-stopped
+    environment: { <<: *env, NOTIFYKIT_ROLE: worker }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    <<: *logging
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: notifykit, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}", POSTGRES_DB: notifykit }
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "notifykit"], interval: 2s, retries: 30 }
+    volumes: ["pgdata:/var/lib/postgresql/data"]   # no published port
+    <<: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redisdata:/data"]                  # no published port
+    <<: *logging
+
+volumes:
+  pgdata:
+  redisdata:
+  caddydata:
+  caddyconfig:

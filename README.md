@@ -81,6 +81,7 @@ Client examples: [`examples/node`](examples/node/notifykit.mjs), [`examples/pyth
 | [docs/api.md](docs/api.md) · [api/openapi.yaml](api/openapi.yaml) | Routes, DTOs, errors, pagination, idempotency |
 | [docs/security.md](docs/security.md) | API keys, scopes, encryption, privacy |
 | [docs/providers.md](docs/providers.md) | Per-project Brevo / FCM configuration and rotation |
+| [docs/deploy-home-laptop.md](docs/deploy-home-laptop.md) | Self-host on a laptop via Cloudflare Tunnel + connect Turflet |
 | [docs/deployment.md](docs/deployment.md) | Docker, configuration, secrets, migrations, scaling |
 | [docs/operations.md](docs/operations.md) | Health, logs, retry/DLQ recovery, runbooks |
 | [docs/migration-from-current-notifykit.md](docs/migration-from-current-notifykit.md) | From the v1 library / per-project service |
