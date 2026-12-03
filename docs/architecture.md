@@ -69,8 +69,10 @@ only through the REST API.
    | `PERMANENT` (5xx SMTP, invalid token, provider not configured/disabled) | `FAILED` (FCM `UNREGISTERED` also deactivates the device) |
    | `AMBIGUOUS` (timeout after the request was written) | `UNKNOWN` — never resent automatically |
 
-5. **Retry.** The retry scheduler republishes due `RETRYING` deliveries and `PROCESSING`
-   deliveries whose lease expired (worker crash). Asynq's own retries only cover handler
+5. **Retry.** The retry scheduler moves due `RETRYING` deliveries to `PENDING` and writes a
+   `DELIVERY_RETRY_DUE` outbox event for each, in one transaction; the outbox worker then
+   publishes them (same retry cycle). Lease recovery republishes `PROCESSING` deliveries
+   whose lease expired (worker crash). Asynq's own retries only cover handler
    crashes / infrastructure errors.
 6. **Manual retry.** `POST /api/v1/admin/dlq/{id}/retry` moves a dead-lettered delivery to
    a new retry cycle with a full attempt budget via a `DELIVERY_RETRY_REQUESTED` outbox event.

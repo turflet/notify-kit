@@ -9,17 +9,11 @@ import (
 	"github.com/vishalyadav0987/notifykit/notiflog"
 )
 
-// PublishDueDeliveriesUseCase is the single owner of business-level
-// retry scheduling.
-//
-// In go-auth-ddd a transient provider failure moved a delivery to
-// RETRYING with next_retry_at, but nothing published it again, so such
-// deliveries waited forever. This use case closes that gap:
-//
-//   - RETRYING deliveries whose next_retry_at has passed are re-published.
-//   - PROCESSING deliveries whose lease expired (the worker crashed and
-//     Asynq gave up on the task) are re-published so another worker can
-//     reclaim them through ClaimDelivery.
+// PublishDueDeliveriesUseCase recovers deliveries of crashed workers:
+// PROCESSING deliveries whose lease expired (the worker crashed and Asynq
+// gave up on the task) are re-published so another worker can reclaim them
+// through ClaimDelivery. Due RETRYING deliveries are handled by
+// DeliveryRetryScheduler.
 //
 // Asynq's own retries stay reserved for handler crashes and
 // infrastructure errors. Task IDs are derived from the delivery's ID,
@@ -77,7 +71,7 @@ func (uc *PublishDueDeliveriesUseCase) Execute(ctx context.Context) (int, error)
 
 		published++
 
-		notiflog.From(ctx).Info("retry_scheduler.republished",
+		notiflog.From(ctx).Info("lease_recovery.republished",
 			notiflog.KeyDeliveryID, d.ID,
 			notiflog.KeyNotificationID, d.NotificationID,
 			notiflog.KeyStatus, d.Status,

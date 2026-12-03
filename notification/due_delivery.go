@@ -1,6 +1,6 @@
 package notification
 
-// DueDelivery is a delivery that is due for (re)publishing together with
+// DueDelivery is a delivery that must be republished together with
 // the priority of its notification.
 type DueDelivery struct {
 	Delivery *NotificationDelivery

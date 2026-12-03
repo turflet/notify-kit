@@ -304,8 +304,10 @@ only through the REST API.</p>
 </tbody>
 </table></div>
 <ol start="5">
-<li><strong>Retry.</strong> The retry scheduler republishes due <code>RETRYING</code> deliveries and <code>PROCESSING</code>
-   deliveries whose lease expired (worker crash). Asynq's own retries only cover handler
+<li><strong>Retry.</strong> The retry scheduler moves due <code>RETRYING</code> deliveries to <code>PENDING</code> and writes a
+   <code>DELIVERY_RETRY_DUE</code> outbox event for each, in one transaction; the outbox worker then
+   publishes them (same retry cycle). Lease recovery republishes <code>PROCESSING</code> deliveries
+   whose lease expired (worker crash). Asynq's own retries only cover handler
    crashes / infrastructure errors.</li>
 <li><strong>Manual retry.</strong> <code>POST /api/v1/admin/dlq/{id}/retry</code> moves a dead-lettered delivery to
    a new retry cycle with a full attempt budget via a <code>DELIVERY_RETRY_REQUESTED</code> outbox event.</li>
@@ -1325,7 +1327,7 @@ deliberately does not resend these.</p>
 <p><strong>Outbox events <code>FAILED</code>.</strong> They exhausted 10 publish attempts (Redis down for a long time).
 After Redis is healthy: <code>UPDATE notification_outbox_events SET status='PENDING', attempts=0,
 next_retry_at=NOW() WHERE status='FAILED' AND id = '…';</code> — publishing is idempotent.</p>
-<p><strong>Worker crashed mid-send.</strong> Nothing to do: the lease (5 min) expires and the retry scheduler
+<p><strong>Worker crashed mid-send.</strong> Nothing to do: the lease (5 min) expires and lease recovery
 republishes; the abandoned attempt is marked <code>LEASE_EXPIRED</code>. A duplicate email is possible if
 the provider had already accepted it (at-least-once).</p>
 <p><strong>Encryption key rotation.</strong> See <a href="#security-provider-credentials">security.md</a>.</p>

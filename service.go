@@ -144,14 +144,23 @@ func (s *Service) OutboxProcessor() (*app.ProcessOutboxEventUseCase, error) {
 		app.NewDeliveryRetryEventHandler(app.NewProcessDeliveryRetryEventUseCase(s.Notifications, s.publisher))); err != nil {
 		return nil, err
 	}
+	if err := d.Register(domain.OutboxEventDeliveryRetryDue,
+		app.NewDeliveryRetryDueEventHandler(app.NewProcessDeliveryRetryDueUseCase(s.Notifications, s.publisher))); err != nil {
+		return nil, err
+	}
 	return app.NewProcessOutboxEventUseCase(s.outbox, d, app.NewOutboxHeartbeat(s.outbox)), nil
 }
 
 // OutboxRepository exposes outbox claiming (tests).
 func (s *Service) OutboxRepository() domain.NotificationOutboxRepository { return s.outbox }
 
-// RetryScheduler exposes the due-delivery publisher (tests).
-func (s *Service) RetryScheduler() *app.PublishDueDeliveriesUseCase {
+// RetryScheduler moves due automatic retries into the outbox.
+func (s *Service) RetryScheduler() *app.DeliveryRetryScheduler {
+	return app.NewDeliveryRetryScheduler(s.Notifications, s.cfg.Workers.RetryBatchSize)
+}
+
+// LeaseRecovery republishes deliveries abandoned by crashed workers.
+func (s *Service) LeaseRecovery() *app.PublishDueDeliveriesUseCase {
 	return app.NewPublishDueDeliveriesUseCase(s.Notifications, s.publisher, s.cfg.Workers.RetryBatchSize)
 }
 
@@ -160,8 +169,8 @@ func (s *Service) ReencryptCredentials(ctx context.Context) (int, error) {
 	return s.providers.ReencryptAll(ctx)
 }
 
-// StartWorkers starts the outbox worker, retry scheduler, idempotency
-// cleanup and the Asynq delivery server.
+// StartWorkers starts the outbox worker, retry scheduler, lease recovery,
+// idempotency cleanup and the Asynq delivery server.
 func (s *Service) StartWorkers(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -192,13 +201,17 @@ func (s *Service) StartWorkers(ctx context.Context) error {
 
 	wctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	s.server, s.cancel = server, cancel
-	retry := s.RetryScheduler()
+	retry, recovery := s.RetryScheduler(), s.LeaseRecovery()
 
-	s.running.Add(3)
+	s.running.Add(4)
 	go func() { defer s.running.Done(); _ = ow.Run(wctx) }()
 	go func() {
 		defer s.running.Done()
 		worker.Poll(wctx, "retry_scheduler", s.cfg.Workers.RetryPollInterval, retry.Execute)
+	}()
+	go func() {
+		defer s.running.Done()
+		worker.Poll(wctx, "lease_recovery", s.cfg.Workers.RetryPollInterval, recovery.Execute)
 	}()
 	go func() {
 		defer s.running.Done()

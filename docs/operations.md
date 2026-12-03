@@ -74,7 +74,7 @@ deliberately does not resend these.
 After Redis is healthy: `UPDATE notification_outbox_events SET status='PENDING', attempts=0,
 next_retry_at=NOW() WHERE status='FAILED' AND id = '…';` — publishing is idempotent.
 
-**Worker crashed mid-send.** Nothing to do: the lease (5 min) expires and the retry scheduler
+**Worker crashed mid-send.** Nothing to do: the lease (5 min) expires and lease recovery
 republishes; the abandoned attempt is marked `LEASE_EXPIRED`. A duplicate email is possible if
 the provider had already accepted it (at-least-once).
 
@@ -107,3 +107,8 @@ DELETE FROM notifications n WHERE created_at < NOW() - INTERVAL '180 days'
 At-least-once processing. Idempotency keys stop duplicate *acceptance*; deterministic task
 IDs, claim tokens and leases stop duplicate *processing*; but a provider can accept a message
 just before a worker crashes, so exactly-once email/push is not guaranteed.
+
+
+Update all workers together: old workers don't recognise DELIVERY_RETRY_DUE and will fail those events until a new worker picks them up.
+Long Redis outages: after 10 failed publishes (about an hour), the event becomes FAILED and the delivery stays PENDING. Previously the scheduler kept trying forever. The reset steps in operations.md also work for these events.
+Existing issue, not changed: crash recovery can loop without pausing while an expired delivery waits in the queue. It's a small fix if you want it.

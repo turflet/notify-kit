@@ -672,6 +672,76 @@ func (r *NotificationRepository) PrepareDeadLetterRetry(ctx context.Context, pro
 
 // ----------------------------------------------------------- retry scheduler
 
+// ScheduleDueDeliveryRetries locks due rows with SKIP LOCKED, so concurrent
+// schedulers never schedule the same delivery twice. A failed event insert
+// rolls the status changes back too.
+func (r *NotificationRepository) ScheduleDueDeliveryRetries(ctx context.Context, limit int) (int, error) {
+	if limit <= 0 {
+		return 0, errors.New("limit must be positive")
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("begin retry scheduling: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	rows, err := tx.QueryContext(ctx, `
+		WITH due AS (
+			SELECT id FROM notification_deliveries
+			WHERE status = 'RETRYING' AND next_retry_at <= NOW()
+			ORDER BY next_retry_at, id
+			LIMIT $1
+			FOR UPDATE SKIP LOCKED
+		)
+		UPDATE notification_deliveries d
+		SET status = 'PENDING', next_retry_at = NULL,
+		    processing_token = NULL, processing_started_at = NULL, updated_at = NOW()
+		FROM due
+		WHERE d.id = due.id
+		RETURNING `+deliveryColumnsD, limit)
+	if err != nil {
+		return 0, fmt.Errorf("move due retries to pending: %w", err)
+	}
+	defer rows.Close()
+
+	// Read everything first: the connection is busy until rows are drained.
+	var due []*domain.NotificationDelivery
+	for rows.Next() {
+		d, err := scanDelivery(rows)
+		if err != nil {
+			return 0, fmt.Errorf("scan due retry: %w", err)
+		}
+		due = append(due, d)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("iterate due retries: %w", err)
+	}
+
+	now := time.Now().UTC()
+	for _, d := range due {
+		// The retry cycle is unchanged: only manual DLQ retries start a new one.
+		payload, err := json.Marshal(domain.DeliveryRetryDueEvent{
+			ProjectID: d.ProjectID, DeliveryID: d.ID, NotificationID: d.NotificationID,
+			RetryCycle: d.RetryCycle, AttemptCount: d.AttemptCount, ScheduledAt: now,
+		})
+		if err != nil {
+			return 0, err
+		}
+		if err := insertOutboxEvent(ctx, tx, &domain.NotificationOutboxEvent{
+			ProjectID: d.ProjectID, EventType: domain.OutboxEventDeliveryRetryDue,
+			AggregateID: d.ID, Payload: payload,
+		}); err != nil {
+			return 0, fmt.Errorf("schedule retry of delivery %s: %w", d.ID, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit retry scheduling: %w", err)
+	}
+	return len(due), nil
+}
+
 func (r *NotificationRepository) GetDueDeliveries(ctx context.Context, limit int) ([]*domain.DueDelivery, error) {
 	if limit <= 0 {
 		return nil, errors.New("limit must be positive")
@@ -681,9 +751,8 @@ func (r *NotificationRepository) GetDueDeliveries(ctx context.Context, limit int
 		SELECT `+deliveryColumnsD+`, n.priority
 		FROM notification_deliveries d
 		JOIN notifications n ON n.project_id = d.project_id AND n.id = d.notification_id
-		WHERE (d.status = 'RETRYING' AND d.next_retry_at <= NOW())
-		   OR (d.status = 'PROCESSING' AND d.processing_started_at < NOW() - $2::INTERVAL)
-		ORDER BY COALESCE(d.next_retry_at, d.processing_started_at), d.id
+		WHERE d.status = 'PROCESSING' AND d.processing_started_at < NOW() - $2::INTERVAL
+		ORDER BY d.processing_started_at, d.id
 		LIMIT $1`, limit, r.lease)
 	if err != nil {
 		return nil, fmt.Errorf("get due deliveries: %w", err)

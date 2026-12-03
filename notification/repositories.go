@@ -61,8 +61,14 @@ type NotificationRepository interface {
 	// cycle and inserts DELIVERY_RETRY_REQUESTED, in one transaction.
 	PrepareDeadLetterRetry(ctx context.Context, projectID, deliveryID, requestedBy string) (*NotificationDelivery, int, error)
 
-	// GetDueDeliveries is platform-wide (retry scheduler): due RETRYING and
-	// lease-expired PROCESSING deliveries of every project.
+	// ScheduleDueDeliveryRetries is platform-wide (retry scheduler): it moves
+	// up to limit due RETRYING deliveries to PENDING and inserts one
+	// DELIVERY_RETRY_DUE event each, in one transaction. Safe to run on
+	// several replicas at once.
+	ScheduleDueDeliveryRetries(ctx context.Context, limit int) (int, error)
+
+	// GetDueDeliveries is platform-wide (lease recovery): lease-expired
+	// PROCESSING deliveries of every project.
 	GetDueDeliveries(ctx context.Context, limit int) ([]*DueDelivery, error)
 }
 
