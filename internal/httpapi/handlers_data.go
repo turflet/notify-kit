@@ -128,6 +128,11 @@ type sendRequest struct {
 	Target      *targetDTO                   `json:"target"`
 	Data        map[string]any               `json:"data"`
 	ScheduledAt *time.Time                   `json:"scheduled_at"`
+
+	// omitempty keeps the idempotency hash of requests without a template
+	// identical to the one stored before these fields existed.
+	Template     string         `json:"template,omitempty"`
+	TemplateVars map[string]any `json:"template_vars,omitempty"`
 }
 
 type recipientDTO struct {
@@ -195,6 +200,7 @@ func (s *Server) sendNotification(w http.ResponseWriter, r *http.Request, pc dom
 	in := app.SendInput{
 		ProjectID: pc.ProjectID, Type: req.Type, Title: req.Title, Body: req.Body, HTMLBody: req.HTMLBody,
 		Priority: req.Priority, Channels: req.Channels, Data: req.Data, ScheduledAt: req.ScheduledAt,
+		Template: req.Template, TemplateVars: req.TemplateVars,
 		IdempotencyKey: idemKey, RequestHash: hex.EncodeToString(sum[:]),
 	}
 	if req.Target != nil {

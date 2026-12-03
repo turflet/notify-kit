@@ -78,13 +78,23 @@
         <label>Schedule for <span class="muted">(optional, your local time)</span>
           <input type="datetime-local" name="scheduled_at">
         </label>
-        <label class="wide">Title <span class="muted">(email subject / push title)</span>
+        <label>Template <span class="muted">(stored in NotifyKit's database)</span>
+          <select name="template" id="send-template">
+            <option value="">None — write the content below</option>
+            <option value="otp_email">otp_email (EMAIL)</option>
+            <option value="welcome_email">welcome_email (EMAIL)</option>
+          </select>
+        </label>
+        <label class="wide" id="send-vars-wrap" hidden>Template variables <span class="muted">(JSON object — remove one to see NotifyKit's 400)</span>
+          <textarea name="template_vars" rows="4" disabled></textarea>
+        </label>
+        <label class="wide" data-content>Title <span class="muted">(email subject / push title)</span>
           <input name="title" value="Hello from Small Project">
         </label>
-        <label class="wide">Body <span class="muted">(push body / inbox text)</span>
+        <label class="wide" data-content>Body <span class="muted">(push body / inbox text)</span>
           <textarea name="body" rows="2">This notification was sent through NotifyKit.</textarea>
         </label>
-        <label class="wide">HTML body <span class="muted">(required for EMAIL)</span>
+        <label class="wide" data-content>HTML body <span class="muted">(required for EMAIL)</span>
           <textarea name="html_body" rows="3"><p>This notification was sent through <b>NotifyKit</b>.</p></textarea>
         </label>
         <label class="wide">Data <span class="muted">(optional JSON object, ≤ 16 KiB)</span>

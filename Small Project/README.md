@@ -99,7 +99,7 @@ When it starts, the console prints which NotifyKit URL it uses and a short hint 
 |---|---|---|---|
 | Register | create account | `PUT /users/{id}` | server |
 | Account | re-sync / delete account | `PUT /users/{id}` / `DELETE /users/{id}` | server |
-| Send | send, with optional schedule, priority, type, channels, data and Idempotency-Key | `POST /notifications` | server |
+| Send | send, with optional schedule, priority, type, channels, template, data and Idempotency-Key | `POST /notifications` | server |
 | Status | notification, its deliveries, each delivery's attempts | `GET /notifications/{id}`, `GET /notifications/{id}/deliveries`, `GET /deliveries/{id}/attempts`, `GET /deliveries/{id}` | server |
 | Status (admin) | all project notifications, paged by cursor | `GET /notifications?cursor=` | management |
 | Inbox | list / mark read / mark all read | `GET /users/{id}/inbox`, `PATCH …/inbox/{nid}/read`, `POST …/inbox/read-all` | server |
@@ -118,6 +118,9 @@ When it starts, the console prints which NotifyKit URL it uses and a short hint 
 | Send with an Idempotency-Key, then press **Send exactly the same request again** | `202` with the **same** `notification_id`, and the log shows `Idempotent-Replayed: true` |
 | Reuse that key but change the title | `409 IDEMPOTENCY_KEY_REUSED` |
 | Send with both channels unticked | `400 INVALID_REQUEST`, with `details: [{field: "channels", …}]` |
+| Send with template `otp_email` | `202`. NotifyKit renders the OTP email from its database and the email arrives with the code |
+| Same, but delete `otp` from the template variables | `400 INVALID_REQUEST` naming the missing variable; nothing is queued |
+| Send `otp_email` with PUSH ticked | `400 INVALID_REQUEST`: the template has no push text |
 | Send type `MARKETING` before opting in | `422 NO_ELIGIBLE_RECIPIENTS`: marketing is off until you opt in |
 | Preferences → **Opt in to marketing**, then send `MARKETING` again | `202` |
 | Untick a mandatory type (`OTP`, `SECURITY_ALERT`) and save | `400 INVALID_REQUEST`: "notification type cannot be disabled" |

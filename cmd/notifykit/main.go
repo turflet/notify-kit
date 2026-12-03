@@ -20,6 +20,7 @@ import (
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/joho/godotenv"
 
 	"github.com/vishalyadav0987/notifykit"
 	"github.com/vishalyadav0987/notifykit/internal/vault"
@@ -34,6 +35,10 @@ func main() {
 }
 
 func run(args []string) error {
+	if err := godotenv.Load(); err != nil {
+		return fmt.Errorf("failed to load .env: %w", err)
+	}
+
 	cmd := "serve"
 	if len(args) > 0 {
 		cmd = args[0]

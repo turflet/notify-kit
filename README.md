@@ -31,7 +31,8 @@ never send provider credentials with a request.
 | Transactional outbox, Asynq workers, leases, retries, DLQ, manual retry | Implemented |
 | Idempotency-Key on send (incl. concurrent duplicates) | Implemented |
 | Per-project rate limiting | Implemented **per replica** (in-memory) |
-| Templates, segments, webhooks / `DELIVERED`, quotas, metrics endpoint, dashboard, SDKs | **Planned — not implemented** |
+| Database templates on send (`otp_email` only so far) | Implemented |
+| Template management API, segments, webhooks / `DELIVERED`, quotas, metrics endpoint, dashboard, SDKs | **Planned — not implemented** |
 
 ## Run locally
 

@@ -116,4 +116,5 @@ only through the REST API.
 | `user_devices` | unique `(project_id, fcm_token)` | |
 | `idempotency_keys` | `(project_id, idempotency_key)` | 24 h TTL, cleaned by workers |
 
-Migrations: `migrations/000001_create_platform.*.sql`, `000002_create_tenant_notification_tables.*.sql`.
+Migrations: `migrations/000001_create_platform.*.sql`, `000002_create_tenant_notification_tables.*.sql`,
+`000003_create_notification_templates.*.sql` (shared template catalogue, no tenant data).

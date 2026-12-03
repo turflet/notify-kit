@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -49,6 +51,11 @@ type SendInput struct {
 	Data        map[string]any
 	ScheduledAt *time.Time
 
+	// Template names a database template rendered with TemplateVars. It
+	// fills the content fields above that are empty.
+	Template     string
+	TemplateVars map[string]any
+
 	// Either Recipients (snapshots) or Target (ALL_USERS / SELECTED_USERS
 	// of already-synced users).
 	Recipients []RecipientSnapshot
@@ -88,6 +95,7 @@ type SendNotificationUseCase struct {
 	users         domain.ProjectUserRepository
 	types         domain.TypeRepository
 	idempotency   IdempotencyStore
+	templates     *TemplateRenderer
 }
 
 // IdempotencyStore reads stored idempotency records.
@@ -96,8 +104,8 @@ type IdempotencyStore interface {
 }
 
 func NewSendNotificationUseCase(n domain.NotificationRepository, r domain.RecipientRepository, u domain.ProjectUserRepository,
-	t domain.TypeRepository, idem IdempotencyStore) *SendNotificationUseCase {
-	return &SendNotificationUseCase{notifications: n, recipients: r, users: u, types: t, idempotency: idem}
+	t domain.TypeRepository, idem IdempotencyStore, templates *TemplateRenderer) *SendNotificationUseCase {
+	return &SendNotificationUseCase{notifications: n, recipients: r, users: u, types: t, idempotency: idem, templates: templates}
 }
 
 func invalidf(format string, a ...any) error {
@@ -132,6 +140,10 @@ func (uc *SendNotificationUseCase) Execute(ctx context.Context, in SendInput) (*
 		ID: uuid.NewString(), ProjectID: in.ProjectID, Type: in.Type, Title: in.Title, Body: in.Body,
 		HTMLBody: in.HTMLBody, Target: target, Channels: in.Channels, Priority: in.Priority,
 		Metadata: in.Data, ScheduledAt: in.ScheduledAt, CreatedAt: now, UpdatedAt: now,
+		EmailSubject: in.Title, Template: strings.TrimSpace(in.Template), TemplateVars: in.TemplateVars,
+	}
+	if err := uc.applyTemplate(ctx, n); err != nil {
+		return nil, err
 	}
 	if n.Priority == "" {
 		n.Priority = domain.PriorityNormal
@@ -249,6 +261,59 @@ func (uc *SendNotificationUseCase) Execute(ctx context.Context, in SendInput) (*
 		"publish_at", event.NextRetryAt)
 
 	return result, nil
+}
+
+// applyTemplate renders n.Template into the content fields the request left
+// empty, so workers only ever see finished content.
+func (uc *SendNotificationUseCase) applyTemplate(ctx context.Context, n *domain.Notification) error {
+	if n.Template == "" {
+		if len(n.TemplateVars) > 0 {
+			return invalidf("template_vars needs a template")
+		}
+		return nil
+	}
+	if raw, _ := json.Marshal(n.TemplateVars); len(raw) > MaxDataBytes {
+		return invalidf("template_vars max %d bytes", MaxDataBytes)
+	}
+
+	r, err := uc.templates.Render(ctx, n.Template, n.TemplateVars)
+	if err != nil {
+		return err
+	}
+	fill := func(dst *string, values ...string) {
+		for _, v := range values {
+			if strings.TrimSpace(*dst) == "" {
+				*dst = v
+			}
+		}
+	}
+
+	if slices.Contains(n.Channels, domain.ChannelEmail) {
+		fill(&n.HTMLBody, r.EmailHTML)
+		fill(&n.EmailSubject, r.EmailSubject)
+		if strings.TrimSpace(n.HTMLBody) == "" {
+			return invalidf("template %q has no email_html for EMAIL", n.Template)
+		}
+		// The SMTP adapter refuses such a subject, but only after queueing.
+		if strings.ContainsAny(n.EmailSubject, "\r\n") {
+			return invalidf("email subject must be a single line")
+		}
+	}
+
+	if slices.Contains(n.Channels, domain.ChannelPush) {
+		// No email fallback: a push must have its own text.
+		fill(&n.Title, r.PushTitle)
+		fill(&n.Body, r.PushBody)
+		if strings.TrimSpace(n.Title) == "" || strings.TrimSpace(n.Body) == "" {
+			return invalidf("template %q has no push_title/push_body for PUSH", n.Template)
+		}
+	} else {
+		// Inbox title and text of an email-only notification.
+		fill(&n.Title, r.EmailSubject)
+		fill(&n.Body, r.EmailSubject)
+	}
+	fill(&n.EmailSubject, n.Title)
+	return nil
 }
 
 func (uc *SendNotificationUseCase) replay(ctx context.Context, in SendInput) (*SendNotificationResult, error) {

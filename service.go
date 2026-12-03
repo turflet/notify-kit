@@ -96,8 +96,9 @@ func New(cfg Config, db *sql.DB, opts Options) (*Service, error) {
 
 	keySvc := app.NewKeyService(apiKeys, audit, pepper)
 	s.handler = httpapi.New(httpapi.Services{
-		Auth:      app.NewAuthenticator(apiKeys, pepper),
-		Send:      app.NewSendNotificationUseCase(s.Notifications, postgres.NewRecipientRepository(db), users, types, s.Notifications),
+		Auth: app.NewAuthenticator(apiKeys, pepper),
+		Send: app.NewSendNotificationUseCase(s.Notifications, postgres.NewRecipientRepository(db), users, types, s.Notifications,
+			app.NewTemplateRenderer(postgres.NewTemplateRepository(db))),
 		Query:     app.NewQueryService(s.Notifications),
 		Users:     app.NewUserService(users, postgres.NewInboxRepository(db), postgres.NewPreferenceRepository(db), s.devices, types),
 		DLQ:       app.NewDLQService(s.Notifications),

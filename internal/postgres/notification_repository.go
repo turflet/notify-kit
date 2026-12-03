@@ -36,7 +36,7 @@ func NewNotificationRepository(db *sql.DB, opts Options) *NotificationRepository
 
 const notificationColumns = `
 	id, project_id, type, COALESCE(title, ''), COALESCE(body, ''),
-	COALESCE(html_body, ''), target_type, target_user_ids, channels,
+	COALESCE(html_body, ''), COALESCE(NULLIF(email_subject, ''), title, ''), target_type, target_user_ids, channels,
 	priority, metadata, scheduled_at, created_at, updated_at`
 
 func scanNotification(row rowScanner) (*domain.Notification, error) {
@@ -47,7 +47,7 @@ func scanNotification(row rowScanner) (*domain.Notification, error) {
 		scheduledAt                           sql.NullTime
 	)
 
-	if err := row.Scan(&n.ID, &n.ProjectID, &typ, &n.Title, &n.Body, &n.HTMLBody,
+	if err := row.Scan(&n.ID, &n.ProjectID, &typ, &n.Title, &n.Body, &n.HTMLBody, &n.EmailSubject,
 		&targetType, &targetJSON, &channelsJSON, &priority, &metadataRaw,
 		&scheduledAt, &n.CreatedAt, &n.UpdatedAt); err != nil {
 		return nil, err
@@ -186,14 +186,19 @@ func (r *NotificationRepository) CreateNotificationWithDeliveriesAndOutbox(
 	if err != nil {
 		return nil, err
 	}
+	templateVarsJSON, err := jsonParam(n.TemplateVars, "{}")
+	if err != nil {
+		return nil, err
+	}
 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO notifications (id, project_id, type, title, body, email_subject, html_body,
 		                           target_type, target_user_ids, channels, priority, metadata,
-		                           scheduled_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $4, $6, $7, $8::jsonb, $9::jsonb, $10, $11::jsonb, $12, $13, $14)`,
+		                           scheduled_at, created_at, updated_at, template_name, template_vars)
+		VALUES ($1, $2, $3, $4, $5, $15, $6, $7, $8::jsonb, $9::jsonb, $10, $11::jsonb, $12, $13, $14, $16, $17::jsonb)`,
 		n.ID, n.ProjectID, n.Type, n.Title, n.Body, n.HTMLBody, n.Target.Type,
 		targetJSON, channelsJSON, n.Priority, metadataJSON, n.ScheduledAt, n.CreatedAt, n.UpdatedAt,
+		n.EmailSubject, n.Template, templateVarsJSON,
 	); err != nil {
 		return nil, fmt.Errorf("insert notification: %w", err)
 	}

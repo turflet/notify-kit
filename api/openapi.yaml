@@ -610,7 +610,12 @@ components:
         type: { type: string, example: ORDER_CREATED }
         title: { type: string, description: Email subject and push title }
         body: { type: string, maxLength: 16384, description: Push body / inbox text }
-        html_body: { type: string, description: Required for EMAIL (≤256 KiB) }
+        html_body: { type: string, description: Required for EMAIL (≤256 KiB) unless a template provides it }
+        template: { type: string, example: otp_email, description: Database template that fills empty title/body/html_body }
+        template_vars:
+          type: object
+          description: "Template variables (≤16 KiB); a missing or null variable returns 400"
+          example: { app_name: Acme, otp: "482913", expires_minutes: 5 }
         priority: { type: string, enum: [HIGH, NORMAL, LOW], default: NORMAL }
         channels:
           type: array

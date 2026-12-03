@@ -248,6 +248,51 @@ $("#idem-gen").addEventListener("click", () => {
   $("#idem-key").value = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 });
 
+// Known templates, so the form can pre-fill sensible variables, type and
+// channels. A real app generates and stores the OTP on its backend; the
+// sample values here are only there to show the rendered email. A template
+// you add in the database that is not listed here still works: add an
+// <option> for it, and (optionally) an entry here for the pre-filled vars.
+const TEMPLATE_SAMPLES = {
+  otp_email: {
+    type: "OTP",
+    channels: ["EMAIL"],
+    vars: () => ({
+      app_name: "Small Project",
+      otp: String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0"),
+      expires_minutes: 5,
+    }),
+  },
+  welcome_email: {
+    type: "ANNOUNCEMENT",
+    channels: ["EMAIL"],
+    vars: () => ({ app_name: "Small Project", user_name: "Vishal" }),
+  },
+};
+
+$("#send-template").addEventListener("change", (e) => {
+  const form = $("#send-form");
+  const preset = TEMPLATE_SAMPLES[e.target.value];
+  const usingTemplate = e.target.value !== "";
+  // A template fills title/body/html_body, so hide and disable those fields:
+  // disabled fields are left out of FormData, so the template is used.
+  $$("#send-form [data-content]").forEach((label) => {
+    label.hidden = usingTemplate;
+    label.querySelector("input, textarea").disabled = usingTemplate;
+  });
+  // The variables box is editable whenever a template is selected, even one
+  // with no preset: start it from an empty object you can fill in.
+  $("#send-vars-wrap").hidden = !usingTemplate;
+  form.elements.template_vars.disabled = !usingTemplate;
+  if (!usingTemplate) return;
+  form.elements.template_vars.value = JSON.stringify(preset ? preset.vars() : {}, null, 2);
+  if (preset) {
+    form.elements.type.value = preset.type;
+    form.elements.priority.value = preset.type === "OTP" ? "HIGH" : "NORMAL";
+    $$('#send-form input[name="ch"]').forEach((c) => (c.checked = preset.channels.includes(c.value)));
+  }
+});
+
 let lastSendPayload = null;
 
 function sendPayloadFromForm(form) {
@@ -262,6 +307,8 @@ function sendPayloadFromForm(form) {
     title: f.get("title"),
     body: f.get("body"),
     html_body: f.get("html_body"),
+    template: f.get("template") || undefined,
+    template_vars: f.get("template_vars") || undefined,
     data: f.get("data") || undefined,
     // datetime-local is local time; convert to an absolute UTC instant.
     scheduled_at: scheduled ? new Date(scheduled).toISOString() : undefined,

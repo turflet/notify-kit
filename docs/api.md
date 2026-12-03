@@ -80,6 +80,20 @@ Every response carries `X-Request-ID` (your valid `X-Request-ID` header is reuse
   `SEGMENT` returns 400 (not implemented).
 * `title` = email subject and push title; `html_body` is required for `EMAIL`; `title` and
   `body` for `PUSH`. Limits: `html_body` 256 KiB, `body` 16 KiB, `data` 16 KiB.
+* `template` + `template_vars` (16 KiB) render a stored template into the content fields you
+  leave empty; explicit fields win. An unknown template, a missing or `null` variable, or a
+  channel the template has no content for returns 400 and nothing is queued. Send codes as
+  strings (`"012345"`) to keep leading zeros. Available templates:
+
+  | Template | Channels | Variables |
+  |---|---|---|
+  | `otp_email` | `EMAIL` | `app_name`, `otp`, `expires_minutes` |
+
+  ```json
+  { "type": "OTP", "priority": "HIGH", "channels": ["EMAIL"], "template": "otp_email",
+    "template_vars": { "app_name": "Acme", "otp": "482913", "expires_minutes": 5 },
+    "recipients": [{ "external_user_id": "user_123", "email": "user@example.com" }] }
+  ```
 * `priority`: `HIGH` → critical queue, `NORMAL` (default), `LOW`.
 * `scheduled_at` (UTC): nothing is published, and nothing appears in the inbox, before then.
 

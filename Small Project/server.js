@@ -244,6 +244,15 @@ route("POST", "/app/send", async (ctx) => {
   if (title) payload.title = title;
   if (body) payload.body = body;
   if (htmlBody) payload.html_body = htmlBody;
+  const template = str(b.template, "template", { max: 100 });
+  if (template) payload.template = template;
+  if (b.template_vars) {
+    try {
+      payload.template_vars = typeof b.template_vars === "string" ? JSON.parse(b.template_vars) : b.template_vars;
+    } catch {
+      throw new AppError(400, "INVALID_INPUT", "template_vars must be valid JSON (an object).");
+    }
+  }
   if (b.priority) {
     if (!PRIORITIES.includes(b.priority)) throw new AppError(400, "INVALID_INPUT", "priority must be HIGH, NORMAL or LOW.");
     payload.priority = b.priority;
@@ -293,7 +302,7 @@ route("POST", "/app/send", async (ctx) => {
       notificationId: r.data.notification_id,
       userId: ctx.user.id,
       type: payload.type,
-      title: payload.title || "",
+      title: payload.title || (template ? `template: ${template}` : ""),
       channels,
       recipient: recipientLabel,
       scheduledAt: payload.scheduled_at || null,

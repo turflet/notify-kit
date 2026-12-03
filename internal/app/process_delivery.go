@@ -132,7 +132,7 @@ func (uc *ProcessDeliveryUseCase) Execute(ctx context.Context, task DeliveryTask
 		send = func(c context.Context) (string, error) {
 			c, cancel := context.WithTimeout(c, uc.policy.EmailTimeout)
 			defer cancel()
-			return "", p.Send(c, delivery.Recipient, n.Title, n.HTMLBody)
+			return "", p.Send(c, delivery.Recipient, n.EmailSubject, n.HTMLBody)
 		}
 	case domain.ChannelPush:
 		var p domain.PushProvider

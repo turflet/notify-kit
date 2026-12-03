@@ -144,7 +144,7 @@ footer{margin-top:72px;color:var(--muted);font-size:13px;border-top:1px solid va
 <td>Implemented <strong>per replica</strong> (in-memory)</td>
 </tr>
 <tr>
-<td>Templates, segments, webhooks / <code>DELIVERED</code>, quotas, metrics endpoint, dashboard, SDKs</td>
+<td>Template management API, segments, webhooks / <code>DELIVERED</code>, quotas, metrics endpoint, dashboard, SDKs</td>
 <td><strong>Planned — not implemented</strong></td>
 </tr>
 </tbody>
@@ -413,7 +413,8 @@ only through the REST API.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Migrations: <code>migrations/000001_create_platform.*.sql</code>, <code>000002_create_tenant_notification_tables.*.sql</code>.</p></section>
+<p>Migrations: <code>migrations/000001_create_platform.*.sql</code>, <code>000002_create_tenant_notification_tables.*.sql</code>,
+<code>000003_create_notification_templates.*.sql</code> (shared template catalogue, no tenant data).</p></section>
 <section id="api"><h1 class="doc-title">API reference</h1><p>Base path <code>/api/v1</code>. JSON only. The machine-readable contract is
 <a href="../api/openapi.yaml"><code>api/openapi.yaml</code></a>; keep it in sync with the
 routes the server registers.</p>
@@ -587,6 +588,10 @@ routes the server registers.</p>
   <code>SEGMENT</code> returns 400 (not implemented).</li>
 <li><code>title</code> = email subject and push title; <code>html_body</code> is required for <code>EMAIL</code>; <code>title</code> and
   <code>body</code> for <code>PUSH</code>. Limits: <code>html_body</code> 256 KiB, <code>body</code> 16 KiB, <code>data</code> 16 KiB.</li>
+<li><code>template</code> + <code>template_vars</code> (16 KiB) render a stored template into the content fields you
+  leave empty; explicit fields win. An unknown template, a missing or <code>null</code> variable, or a channel the
+  template has no content for returns 400 and nothing is queued. Available: <code>otp_email</code> (<code>EMAIL</code>;
+  variables <code>app_name</code>, <code>otp</code>, <code>expires_minutes</code>). Send codes as strings to keep leading zeros.</li>
 <li><code>priority</code>: <code>HIGH</code> → critical queue, <code>NORMAL</code> (default), <code>LOW</code>.</li>
 <li><code>scheduled_at</code> (UTC): nothing is published, and nothing appears in the inbox, before then.</li>
 </ul>
