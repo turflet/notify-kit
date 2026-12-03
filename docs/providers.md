@@ -6,7 +6,7 @@ request only chooses channels (`EMAIL`, `PUSH`); it never carries credentials.
 | Channel | Provider | State |
 |---|---|---|
 | `EMAIL` | `BREVO_SMTP` (any STARTTLS SMTP server) | Implemented |
-| `PUSH` | `FIREBASE_FCM` (HTTP v1, service account) | Implemented; tested against a fake FCM API, not yet against real Firebase |
+| `PUSH` | `FIREBASE_FCM` (HTTP v1, service account) | Implemented; not yet run against real Firebase |
 | `EMAIL` | SendGrid, Amazon SES | Planned (add an adapter + `provider.Factory` case; use cases don't change) |
 
 ## Brevo SMTP

@@ -9,7 +9,6 @@
   },
   "scripts": {
     "start": "node --env-file=.env server.js",
-    "dev": "node --watch --env-file=.env server.js",
-    "seed": "node scripts/seed-users.mjs"
+    "dev": "node --watch --env-file=.env server.js"
   }
 }

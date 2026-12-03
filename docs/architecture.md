@@ -95,9 +95,6 @@ only through the REST API.
   another project fails to decrypt. There is no global or cross-project fallback provider.
 * Same `external_user_id` in two projects = two unrelated users.
 
-All of the above is exercised in `service_test.go` (`TestTenantIsolation`,
-`TestProviderIsolationVaultAndNoFallback`).
-
 ## Data model
 
 | Table | Key | Notes |

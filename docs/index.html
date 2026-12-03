@@ -109,11 +109,11 @@ footer{margin-top:72px;color:var(--muted);font-size:13px;border-top:1px solid va
 <tbody>
 <tr>
 <td>Projects, hashed API keys, scopes, rotation, revocation</td>
-<td>Implemented, tested</td>
+<td>Implemented</td>
 </tr>
 <tr>
 <td>Tenant isolation (<code>project_id</code> on every row, composite FKs, scoped queries)</td>
-<td>Implemented, cross-tenant tests</td>
+<td>Implemented</td>
 </tr>
 <tr>
 <td>Recipients by <code>external_user_id</code> (snapshots or sync), no client DB access</td>
@@ -129,15 +129,15 @@ footer{margin-top:72px;color:var(--muted);font-size:13px;border-top:1px solid va
 </tr>
 <tr>
 <td>Firebase Cloud Messaging HTTP v1</td>
-<td>Implemented, tested against a fake FCM server; <strong>not yet run against real Firebase</strong></td>
+<td>Implemented; <strong>not yet run against real Firebase</strong></td>
 </tr>
 <tr>
 <td>Transactional outbox, Asynq workers, leases, retries, DLQ, manual retry</td>
-<td>Implemented, tested</td>
+<td>Implemented</td>
 </tr>
 <tr>
 <td>Idempotency-Key on send (incl. concurrent duplicates)</td>
-<td>Implemented, tested</td>
+<td>Implemented</td>
 </tr>
 <tr>
 <td>Per-project rate limiting</td>
@@ -178,11 +178,7 @@ curl -X POST http://localhost:8080/api/v1/notifications \
 </code></pre></div>
 <p>Client examples: <a href="../examples/node/notifykit.mjs"><code>examples/node</code></a>, <a href="../examples/python/notifykit_client.py"><code>examples/python</code></a>,
 <a href="../examples/java/NotifyKitExample.java"><code>examples/java</code></a>, <a href="../examples/curl.sh"><code>examples/curl.sh</code></a>.</p>
-<h2 id="overview-develop">Develop</h2>
-<div class="code"><div class="bar"><span>sh</span><button data-copy>Copy</button></div><pre><code>go test ./...                                    # unit tests
-NOTIFYKIT_TEST_DSN=&quot;postgres://postgres:postgres@localhost:5432/notifykit_test?sslmode=disable&quot; \
-  go test -race ./...                            # + integration &amp; cross-tenant tests
-</code></pre></div></section>
+</section>
 <section id="architecture"><h1 class="doc-title">Architecture</h1><p>NotifyKit is <strong>one logical service</strong> with its <strong>own central PostgreSQL</strong> and <strong>Redis</strong>.
 Many API and worker replicas serve all projects. Client applications integrate
 only through the REST API.</p>
@@ -333,8 +329,6 @@ only through the REST API.</p>
   another project fails to decrypt. There is no global or cross-project fallback provider.</li>
 <li>Same <code>external_user_id</code> in two projects = two unrelated users.</li>
 </ul>
-<p>All of the above is exercised in <code>service_test.go</code> (<code>TestTenantIsolation</code>,
-<code>TestProviderIsolationVaultAndNoFallback</code>).</p>
 <h2 id="architecture-data-model">Data model</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -419,8 +413,8 @@ only through the REST API.</p>
 </table></div>
 <p>Migrations: <code>migrations/000001_create_platform.*.sql</code>, <code>000002_create_tenant_notification_tables.*.sql</code>.</p></section>
 <section id="api"><h1 class="doc-title">API reference</h1><p>Base path <code>/api/v1</code>. JSON only. The machine-readable contract is
-<a href="../api/openapi.yaml"><code>api/openapi.yaml</code></a>; a test checks that it lists exactly the routes
-the server registers.</p>
+<a href="../api/openapi.yaml"><code>api/openapi.yaml</code></a>; keep it in sync with the
+routes the server registers.</p>
 <h2 id="api-authentication">Authentication</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -973,7 +967,7 @@ request only chooses channels (<code>EMAIL</code>, <code>PUSH</code>); it never 
 <tr>
 <td><code>PUSH</code></td>
 <td><code>FIREBASE_FCM</code> (HTTP v1, service account)</td>
-<td>Implemented; tested against a fake FCM API, not yet against real Firebase</td>
+<td>Implemented; not yet run against real Firebase</td>
 </tr>
 <tr>
 <td><code>EMAIL</code></td>

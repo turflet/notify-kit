@@ -22,14 +22,14 @@ never send provider credentials with a request.
 
 | Area | State |
 |---|---|
-| Projects, hashed API keys, scopes, rotation, revocation | Implemented, tested |
-| Tenant isolation (`project_id` on every row, composite FKs, scoped queries) | Implemented, cross-tenant tests |
+| Projects, hashed API keys, scopes, rotation, revocation | Implemented |
+| Tenant isolation (`project_id` on every row, composite FKs, scoped queries) | Implemented |
 | Recipients by `external_user_id` (snapshots or sync), no client DB access | Implemented |
 | Encrypted per-project provider credentials (AES-256-GCM, key versions, re-encrypt) | Implemented |
 | Brevo SMTP (STARTTLS) | Implemented (adapter + verify) |
-| Firebase Cloud Messaging HTTP v1 | Implemented, tested against a fake FCM server; **not yet run against real Firebase** |
-| Transactional outbox, Asynq workers, leases, retries, DLQ, manual retry | Implemented, tested |
-| Idempotency-Key on send (incl. concurrent duplicates) | Implemented, tested |
+| Firebase Cloud Messaging HTTP v1 | Implemented; **not yet run against real Firebase** |
+| Transactional outbox, Asynq workers, leases, retries, DLQ, manual retry | Implemented |
+| Idempotency-Key on send (incl. concurrent duplicates) | Implemented |
 | Per-project rate limiting | Implemented **per replica** (in-memory) |
 | Templates, segments, webhooks / `DELIVERED`, quotas, metrics endpoint, dashboard, SDKs | **Planned — not implemented** |
 
@@ -85,11 +85,3 @@ Client examples: [`examples/node`](examples/node/notifykit.mjs), [`examples/pyth
 | [docs/deployment.md](docs/deployment.md) | Docker, configuration, secrets, migrations, scaling |
 | [docs/operations.md](docs/operations.md) | Health, logs, retry/DLQ recovery, runbooks |
 | [docs/migration-from-current-notifykit.md](docs/migration-from-current-notifykit.md) | From the v1 library / per-project service |
-
-## Develop
-
-```sh
-go test ./...                                    # unit tests
-NOTIFYKIT_TEST_DSN="postgres://postgres:postgres@localhost:5432/notifykit_test?sslmode=disable" \
-  go test -race ./...                            # + integration & cross-tenant tests
-```

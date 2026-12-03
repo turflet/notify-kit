@@ -89,25 +89,13 @@ type Provider struct {
 	expires time.Time
 }
 
-// Option customises a Provider (tests).
-type Option func(*Provider)
-
-func WithEndpoint(u string) Option {
-	return func(p *Provider) { p.endpoint = strings.TrimRight(u, "/") }
-}
-func WithHTTPClient(c *http.Client) Option { return func(p *Provider) { p.client = c } }
-
 // New builds a provider. firebaseProjectID defaults to the account's project.
-func New(sa *ServiceAccount, key *rsa.PrivateKey, firebaseProjectID string, opts ...Option) *Provider {
+func New(sa *ServiceAccount, key *rsa.PrivateKey, firebaseProjectID string) *Provider {
 	if firebaseProjectID == "" {
 		firebaseProjectID = sa.ProjectID
 	}
-	p := &Provider{sa: sa, key: key, projectID: firebaseProjectID, endpoint: defaultEndpoint,
+	return &Provider{sa: sa, key: key, projectID: firebaseProjectID, endpoint: defaultEndpoint,
 		client: &http.Client{Timeout: 30 * time.Second}}
-	for _, o := range opts {
-		o(p)
-	}
-	return p
 }
 
 var _ domain.PushProvider = (*Provider)(nil)
